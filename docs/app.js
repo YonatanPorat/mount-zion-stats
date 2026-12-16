@@ -273,13 +273,14 @@ function heatmap(container, w, order) {
 function renderRecords() {
   const perfs = allPerformances();
   const nights = STATE.days.flatMap((d) => d.teams.map((t) => ({ ...t, date: d.date })));
-  const playedNights = nights.filter((n) => n.total > 0);
+  const gameDays = new Set(STATE.days.filter((d) => d.teams.some((t) => t.players.some((p) => p.played))).map((d) => d.date));
+  const playedNights = nights.filter((n) => gameDays.has(n.date));
   const recs = [], shame = [];
   const bestP = [...perfs].sort((a, b) => b.fpts - a.fpts)[0];
   if (bestP) recs.push(["🔥", "Best single-player game", fmt(bestP.fpts), bestP.name, `${teamName(bestP.team)} · ${dLong(bestP.date)} · ${statLine(bestP.stats)}`]);
   const bestN = [...nights].sort((a, b) => b.total - a.total)[0];
   if (bestN) recs.push(["🚀", "Most team points in one night", fmt(bestN.total), bestN.name, dLong(bestN.date)]);
-  const ws = weeks().filter((w) => w.days.length === 7 || w === weeks()[weeks().length - 1]);
+  const allW = weeks(); const ws = allW.filter((w, i) => w.days.length === 7 || i === allW.length - 1);
   let bestW = null; for (const w of ws) { const t = weekTotals(w)[0]; if (t && (!bestW || t.v > bestW.v)) bestW = { ...t, w }; }
   if (bestW) recs.push(["📅", "Biggest week", fmt(bestW.v), teamName(bestW.id), `Week ${bestW.w.num} · ${dShort(bestW.w.days[0].date)}–${dShort(bestW.w.days[bestW.w.days.length - 1].date)}`]);
   const benchN = [...nights].sort((a, b) => b.bench - a.bench)[0];
@@ -343,7 +344,7 @@ function renderRecords() {
   barList($("last-bars"), Object.entries(lasts).map(([id, v]) => ({ id: +id, label: teamName(+id), v })).sort((a, b) => b.v - a.v), { valFmt: (v) => `${v} 🥄` });
   barList($("empty-bars"), Object.entries(empties).map(([id, v]) => ({ id: +id, label: teamName(+id), v })).sort((a, b) => b.v - a.v), { valFmt: (v) => String(v) });
   const wkWins = {}; for (const id of Object.keys(STATE.teams)) wkWins[id] = 0;
-  for (const w of weeks()) { const t = weekTotals(w)[0]; if (t && t.v > 0 && (w.days.length === 7 || w === weeks()[weeks().length - 1])) wkWins[t.id]++; }
+  for (const w of ws) { const t = weekTotals(w)[0]; if (t && t.v > 0) wkWins[t.id]++; }
   barList($("weekwins-bars"), Object.entries(wkWins).map(([id, v]) => ({ id: +id, label: teamName(+id), v })).sort((a, b) => b.v - a.v), { valFmt: (v) => `${v} 🏆` });
 
   const crowns = {}; const bench = {};
