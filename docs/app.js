@@ -274,7 +274,7 @@ function renderRecords() {
   const perfs = allPerformances();
   const nights = STATE.days.flatMap((d) => d.teams.map((t) => ({ ...t, date: d.date })));
   const playedNights = nights.filter((n) => n.total > 0);
-  const recs = [];
+  const recs = [], shame = [];
   const bestP = [...perfs].sort((a, b) => b.fpts - a.fpts)[0];
   if (bestP) recs.push(["🔥", "Best single-player game", fmt(bestP.fpts), bestP.name, `${teamName(bestP.team)} · ${dLong(bestP.date)} · ${statLine(bestP.stats)}`]);
   const bestN = [...nights].sort((a, b) => b.total - a.total)[0];
@@ -283,7 +283,7 @@ function renderRecords() {
   let bestW = null; for (const w of ws) { const t = weekTotals(w)[0]; if (t && (!bestW || t.v > bestW.v)) bestW = { ...t, w }; }
   if (bestW) recs.push(["📅", "Biggest week", fmt(bestW.v), teamName(bestW.id), `Week ${bestW.w.num} · ${dShort(bestW.w.days[0].date)}–${dShort(bestW.w.days[bestW.w.days.length - 1].date)}`]);
   const benchN = [...nights].sort((a, b) => b.bench - a.bench)[0];
-  if (benchN && benchN.bench > 0) recs.push(["🪑", "Most points left on the bench", fmt(benchN.bench), benchN.name, dLong(benchN.date)]);
+  if (benchN && benchN.bench > 0) shame.push(["🪑", "Most points left on the bench", fmt(benchN.bench), benchN.name, dLong(benchN.date)]);
   // biggest margin of victory in a night
   let margin = null;
   for (const d of STATE.days) { const r = [...d.teams].sort((a, b) => b.total - a.total); if (r[1] && r[0].total > 0) { const m = r[0].total - r[1].total; if (!margin || m > margin.m) margin = { m, t: r[0], d: d.date, second: r[1] }; } }
@@ -293,7 +293,7 @@ function renderRecords() {
   for (const d of STATE.days) { const r = [...d.teams].sort((a, b) => b.total - a.total); if (!r[0] || r[0].total <= 0) continue; if (cur && cur.id === r[0].id) cur.n++; else cur = { id: r[0].id, n: 1, from: d.date }; cur.to = d.date; if (!streak || cur.n > streak.n) streak = { ...cur }; }
   if (streak && streak.n > 1) recs.push(["👑", "Longest nightly-win streak", streak.n, teamName(streak.id), `${dShort(streak.from)}–${dShort(streak.to)}`]);
   const worstN = [...playedNights].sort((a, b) => a.total - b.total)[0];
-  if (worstN) recs.push(["🧊", "Coldest night", fmt(worstN.total), worstN.name, dLong(worstN.date)]);
+  if (worstN) shame.push(["🧊", "Coldest night", fmt(worstN.total), worstN.name, dLong(worstN.date)]);
   // player with most 40+ games
   const big = {}; for (const p of perfs) if (p.fpts >= 40) big[p.name] = (big[p.name] || 0) + 1;
   const bigTop = Object.entries(big).sort((a, b) => b[1] - a[1])[0];
@@ -307,9 +307,44 @@ function renderRecords() {
   const realPts = [...perfs].filter((p) => p.stats).sort((a, b) => b.stats.pts - a.stats.pts)[0];
   if (realPts) recs.push(["🏀", "Most real points in a game", realPts.stats.pts, realPts.name, `${teamName(realPts.team)} · ${dLong(realPts.date)}`]);
   const worstP = [...perfs].filter(isStarter).sort((a, b) => a.fpts - b.fpts)[0];
-  if (worstP) recs.push(["🫣", "Worst game (in the lineup)", fmt(worstP.fpts), worstP.name, `${teamName(worstP.team)} · ${dLong(worstP.date)}`]);
+  if (worstP) shame.push(["🫣", "Worst game (in the lineup)", fmt(worstP.fpts), worstP.name, `${teamName(worstP.team)} · ${dLong(worstP.date)}`]);
 
-  $("records-grid").replaceChildren(...recs.map(([ic, k, v, w, s]) => el("div", { class: "rec" }, el("div", { class: "ic", text: ic }), el("div", { class: "k", text: k }), el("div", { class: "v", text: v }), el("div", { class: "w", text: w }), el("div", { class: "s", text: s }))));
+  // ---- Hall of shame extras ----
+  let gap = null, lasts = {}, empties = {}, emptyN = null;
+  for (const id of Object.keys(STATE.teams)) { lasts[id] = 0; empties[id] = 0; }
+  for (const d of STATE.days) {
+    const r = [...d.teams].sort((a, b) => b.total - a.total);
+    if (r.length > 1 && r[0].total > 0) {
+      const last = r[r.length - 1]; lasts[last.id] = (lasts[last.id] || 0) + 1;
+      const g = r[0].total - last.total; if (!gap || g > gap.g) gap = { g, t: last, w: r[0], d: d.date };
+    }
+    if (!d.teams.some((t) => t.players.some((p) => p.played))) continue; // no games that night
+    for (const t of d.teams) {
+      const n = t.players.filter((p) => isStarter(p) && !p.played).length;
+      empties[t.id] = (empties[t.id] || 0) + n;
+      if (!emptyN || n > emptyN.n) emptyN = { n, t, d: d.date };
+    }
+  }
+  if (gap) shame.push(["🐢", "Furthest behind the winner", "-" + fmt(gap.g), gap.t.name, `${dLong(gap.d)} · ${gap.w.name} won`]);
+  const lastTop = Object.entries(lasts).sort((a, b) => b[1] - a[1])[0];
+  if (lastTop && lastTop[1] > 0) shame.push(["🥄", "Most last-place nights", lastTop[1], teamName(+lastTop[0]), `out of ${STATE.days.length} nights`]);
+  if (emptyN && emptyN.n > 0) shame.push(["🕳️", "Most empty lineup spots in a night", emptyN.n, emptyN.t.name, `${dLong(emptyN.d)} · starters who didn't play`]);
+  const fullWeeks = weeks().filter((w) => w.days.length === 7);
+  let worstW = null; for (const w of fullWeeks) { const t = weekTotals(w); const l = t[t.length - 1]; if (l && (!worstW || l.v < worstW.v)) worstW = { ...l, w }; }
+  if (worstW) shame.push(["📉", "Weakest week", fmt(worstW.v), teamName(worstW.id), `Week ${worstW.w.num}`]);
+  const withStats = perfs.filter((p) => p.stats);
+  const brick = [...withStats].sort((a, b) => (b.stats.fga - b.stats.fgm) - (a.stats.fga - a.stats.fgm))[0];
+  if (brick) shame.push(["🧱", "Bricklayer (most missed shots)", brick.stats.fga - brick.stats.fgm, brick.name, `${brick.stats.fgm}/${brick.stats.fga} FG · ${teamName(brick.team)} · ${dLong(brick.date)}`]);
+  const tov = [...withStats].sort((a, b) => b.stats.to - a.stats.to)[0];
+  if (tov && tov.stats.to > 0) shame.push(["🎁", "Most turnovers in a game", tov.stats.to, tov.name, `${teamName(tov.team)} · ${dLong(tov.date)}`]);
+  const card = ([ic, k, v, w, s]) => el("div", { class: "rec" }, el("div", { class: "ic", text: ic }), el("div", { class: "k", text: k }), el("div", { class: "v", text: v }), el("div", { class: "w", text: w }), el("div", { class: "s", text: s }));
+  $("records-grid").replaceChildren(...recs.map(card));
+  $("shame-grid").replaceChildren(...shame.map(card));
+  barList($("last-bars"), Object.entries(lasts).map(([id, v]) => ({ id: +id, label: teamName(+id), v })).sort((a, b) => b.v - a.v), { valFmt: (v) => `${v} 🥄` });
+  barList($("empty-bars"), Object.entries(empties).map(([id, v]) => ({ id: +id, label: teamName(+id), v })).sort((a, b) => b.v - a.v), { valFmt: (v) => String(v) });
+  const wkWins = {}; for (const id of Object.keys(STATE.teams)) wkWins[id] = 0;
+  for (const w of weeks()) { const t = weekTotals(w)[0]; if (t && t.v > 0 && (w.days.length === 7 || w === weeks()[weeks().length - 1])) wkWins[t.id]++; }
+  barList($("weekwins-bars"), Object.entries(wkWins).map(([id, v]) => ({ id: +id, label: teamName(+id), v })).sort((a, b) => b.v - a.v), { valFmt: (v) => `${v} 🏆` });
 
   const crowns = {}; const bench = {};
   for (const id of Object.keys(STATE.teams)) { crowns[id] = 0; bench[id] = 0; }

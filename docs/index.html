@@ -6,7 +6,7 @@
 <title>Mount Zion · Fantasy League Stats</title>
 <meta name="description" content="Daily and weekly stats for the Mount Zion fantasy basketball league">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏀</text></svg>">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div class="bg-court" aria-hidden="true"></div>
@@ -24,7 +24,8 @@
   <nav class="wrap tabs" aria-label="Sections">
     <a href="#night">Last night</a>
     <a href="#week">This week</a>
-    <a href="#records">Records</a>
+    <a href="#records">Hall of fame</a>
+    <a href="#shame">Hall of shame</a>
     <a href="#trends">Trends</a>
     <a href="#players">Players</a>
   </nav>
@@ -94,10 +95,32 @@
         <div id="crowns-bars" class="bars"></div>
       </div>
       <div class="card">
+        <h3>Weekly wins</h3>
+        <p class="hint">Weeks finished first (the current week counts once it's over or leading)</p>
+        <div id="weekwins-bars" class="bars"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="shame" class="section shame">
+    <div class="sec-head"><h2>Hall of shame</h2><span class="hint">The records nobody wants</span></div>
+    <div class="records" id="shame-grid"></div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Last-place nights</h3>
+        <p class="hint">How many times each team finished last on a night</p>
+        <div id="last-bars" class="bars"></div>
+      </div>
+      <div class="card">
         <h3>Points left on the bench</h3>
         <p class="hint">Points scored by players who played but sat on the fantasy bench</p>
         <div id="bench-bars" class="bars"></div>
       </div>
+    </div>
+    <div class="card">
+      <h3>Empty lineup spots</h3>
+      <p class="hint">Starting slots filled by a player who didn't play that night</p>
+      <div id="empty-bars" class="bars"></div>
     </div>
   </section>
 
@@ -135,6 +158,6 @@
 </footer>
 
 <div id="tip" class="tip" role="tooltip" hidden></div>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

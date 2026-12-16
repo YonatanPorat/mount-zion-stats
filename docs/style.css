@@ -175,3 +175,7 @@ input[type=search] { min-width: 230px; }
 
 .foot { color: var(--ink-2); font-size: 13px; padding-top: 30px; padding-bottom: 40px; }
 .empty { color: var(--ink-2); font-size: 14px; padding: 10px 0; }
+
+/* hall of shame: same cards, cooler accent on the leading bar */
+.shame .bar-fill.lead { background: var(--red); }
+.shame .rec { background: linear-gradient(160deg, rgba(235,98,99,0.08), var(--surface) 55%); }
