@@ -90,7 +90,9 @@ function weeks() {
   const map = new Map();
   for (const d of STATE.days) { const k = weekKey(d.date); if (!map.has(k)) map.set(k, []); map.get(k).push(d); }
   const keys = [...map.keys()].sort();
-  return keys.map((k, i) => ({ key: k, num: i + 1, days: map.get(k) }));
+  // Fantasy week 1 is the week of the season opener (Mon 2026-10-19).
+  const w1 = parseD(STATE.index.league.week1 || "2026-10-19");
+  return keys.map((k) => ({ key: k, num: Math.round((parseD(k) - w1) / 604800000) + 1, days: map.get(k) }));
 }
 function weekTotals(w) {
   const tot = {};
