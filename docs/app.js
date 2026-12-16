@@ -32,6 +32,7 @@ const isoD = (dt) => dt.toISOString().slice(0, 10);
 const dShort = (s) => { const d = parseD(s); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
 const dLong = (s) => { const d = parseD(s); return `${NBA_DAYS[d.getUTCDay()]} ${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
 const isStarter = (p) => p.slot && p.slot !== "BN" && p.slot !== "IL" && p.slot !== "IR";
+const teamColor = (id) => { const ids = Object.keys(STATE.teams).map(Number).sort((a, b) => a - b); return `var(--c${(ids.indexOf(id) % 9) + 1})`; };
 const teamName = (id) => (STATE.teams[id] ? STATE.teams[id].name : `Team ${id}`);
 
 /* ---------- tooltip ---------- */
@@ -361,7 +362,7 @@ function renderTrends() {
   const dates = STATE.days.map((d) => d.date);
   if (dates.length < 2) { box.append(el("div", { class: "empty", text: "The chart appears after two days of data" })); renderForm(); return; }
   const cum = {}; for (const id of ids) { let s = 0; cum[id] = STATE.days.map((d) => { const t = d.teams.find((x) => x.id === id); s += t ? t.total : 0; return s; }); }
-  const W = 1000, H = 420, L = 56, R = 160, T = 14, B = 30;
+  const W = 1000, H = 420, L = 56, R = 210, T = 14, B = 30;
   const max = Math.max(...ids.map((id) => cum[id][cum[id].length - 1])) * 1.05 || 1;
     const x = (i) => L + (i / (dates.length - 1)) * (W - L - R), y = (v) => T + (1 - v / max) * (H - T - B);
   const s = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Cumulative points over the season", direction: "ltr" });
@@ -372,26 +373,29 @@ function renderTrends() {
   dates.forEach((d, i) => { if (i % every === 0 || i === dates.length - 1) ax.append(sv("text", { x: x(i), y: H - 8, "text-anchor": "middle" }, dShort(d))); });
   s.append(ax);
   const final = ids.map((id) => ({ id, v: cum[id][cum[id].length - 1] })).sort((a, b) => b.v - a.v);
-  const leader = final[0].id; const focus = STATE.focus ?? leader;
+  const leader = final[0].id; const sel = STATE.focus; const focus = sel ?? leader;
   const drawOrder = [...ids].sort((a, b) => (a === focus) - (b === focus) || (a === leader) - (b === leader));
   for (const id of drawOrder) {
     const dpath = cum[id].map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
-    s.append(sv("path", { d: dpath, class: "line" + (id === focus ? " focus" : id === leader ? " lead" : "") }));
+    s.append(sv("path", { d: dpath, class: "line" + (id === focus ? " hi" : "") + (sel != null && id !== sel ? " dim" : ""), style: `stroke:${teamColor(id)}` }));
   }
   // end labels, de-collided
   const labs = final.map((f) => ({ ...f, y: y(f.v) + 4 }));
   for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 14) labs[i].y = labs[i - 1].y + 14;
-  for (const l of labs) s.append(sv("text", { x: W - R + 8, y: l.y, class: "endlab" + (l.id === focus || l.id === leader ? "" : " mute") }, `${teamName(l.id).slice(0, 16)} ${fmt(l.v)}`));
+  for (const l of labs) {
+    s.append(sv("line", { x1: W - R + 6, x2: W - R + 18, y1: l.y - 4, y2: l.y - 4, style: `stroke:${teamColor(l.id)}`, "stroke-width": l.id === focus ? 4 : 2.5, "stroke-linecap": "round", opacity: sel != null && l.id !== sel ? 0.3 : 1 }));
+    s.append(sv("text", { x: W - R + 23, y: l.y, class: "endlab" + (l.id === focus ? "" : " mute") }, `${teamName(l.id).slice(0, 22)} ${fmt(l.v)}`));
+  }
   // crosshair hover
   const cross = sv("line", { class: "cross", y1: T, y2: H - B, visibility: "hidden" }); s.append(cross);
-  const dot = sv("circle", { r: 5, fill: "var(--orange)", stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }); s.append(dot);
+  const dot = sv("circle", { r: 5, fill: teamColor(focus), stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }); s.append(dot);
   const hit = sv("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "transparent" }); s.append(hit);
   hit.addEventListener("pointermove", (e) => {
     const pt = s.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const p = pt.matrixTransform(s.getScreenCTM().inverse());
     const i = Math.max(0, Math.min(dates.length - 1, Math.round(((p.x - L) / (W - L - R)) * (dates.length - 1))));
     cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
     dot.setAttribute("cx", x(i)); dot.setAttribute("cy", y(cum[focus][i])); dot.setAttribute("visibility", "visible");
-    const rows = ids.map((id) => ({ id, v: cum[id][i] })).sort((a, b) => b.v - a.v).map((r) => ({ label: teamName(r.id), value: fmt(r.v), color: r.id === focus ? "var(--orange)" : r.id === leader ? "var(--blue)" : "var(--mute-line)" }));
+    const rows = ids.map((id) => ({ id, v: cum[id][i] })).sort((a, b) => b.v - a.v).map((r) => ({ label: teamName(r.id), value: fmt(r.v), color: teamColor(r.id) }));
     showTip(e, dLong(dates[i]), rows);
   });
   hit.addEventListener("pointerleave", () => { hideTip(); cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); });
@@ -450,7 +454,7 @@ function renderPlayers() {
 function fillSelects() {
   const ds = $("day-select"); ds.replaceChildren(...[...STATE.days].reverse().map((d) => el("option", { value: d.date, text: dLong(d.date) })));
   const ws = $("week-select"); ws.replaceChildren(...weeks().reverse().map((w) => el("option", { value: w.key, text: `Week ${w.num} · ${dShort(w.days[0].date)}–${dShort(w.days[w.days.length - 1].date)}` })));
-  const fs = $("focus-select"); fs.replaceChildren(el("option", { value: "", text: "Highlight: leader" }), ...Object.values(STATE.teams).map((t) => el("option", { value: t.id, text: `Highlight: ${t.name}` })));
+  const fs = $("focus-select"); fs.replaceChildren(el("option", { value: "", text: "All teams (leader bold)" }), ...Object.values(STATE.teams).map((t) => el("option", { value: t.id, text: `Highlight: ${t.name}` })));
 }
 function bind() {
   const dates = () => STATE.days.map((x) => x.date);
