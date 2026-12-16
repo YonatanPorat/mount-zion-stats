@@ -4,7 +4,7 @@
   collect.py --run morning   08:00 Israel: yesterday's US night, every team page (9 loads)
   collect.py --run late      11:00 Israel: re-load only teams that still had unfinished games
   collect.py --date YYYY-MM-DD --teams 3,7   manual
-  collect.py --backfill 8    fill the 8 oldest missing nights since the season start,
+  collect.py --backfill 11   fill the 11 oldest missing nights since the season start,
                              one page every 30-90 seconds (approved by Yoni 2026-12-16)
 
 Writes docs/data/days/<date>.json and docs/data/index.json in the site repo, then

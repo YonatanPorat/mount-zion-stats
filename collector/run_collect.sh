@@ -17,5 +17,5 @@ echo "=== mzs $MODE $(date -Is)" >> "$LOG"
 busy() { pgrep -f "run_morning.sh|morning.py|autoswap|run_nightly.sh|injury_check.sh" >/dev/null || pgrep -f "chrom.*$YF/profile" >/dev/null; }
 for i in $(seq 90); do busy || break; sleep 10; done
 if busy; then echo "profile still busy after 15 min, skipped" >> "$LOG"; exit 0; fi
-if [ "$MODE" = backfill ]; then ARGS="--backfill 8"; else ARGS="--run $MODE"; fi
+if [ "$MODE" = backfill ]; then ARGS="--backfill 11"; else ARGS="--run $MODE"; fi
 flock -w 600 /tmp/yahoo-profile.lock python3 collector/collect.py $ARGS >> "$LOG" 2>&1
