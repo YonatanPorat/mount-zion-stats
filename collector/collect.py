@@ -3,7 +3,9 @@
 
   collect.py --run morning   08:00 Israel: yesterday's US night, every team page (9 loads)
   collect.py --run late      11:00 Israel: re-load only teams that still had unfinished games
-  collect.py --date YYYY-MM-DD --teams 3,7   manual / backfill
+  collect.py --date YYYY-MM-DD --teams 3,7   manual
+  collect.py --backfill 4    fill the 4 oldest missing nights since the season start,
+                             one page every 1-3 minutes (approved by Yoni 2026-12-16)
 
 Writes docs/data/days/<date>.json and docs/data/index.json in the site repo, then
 git commit + push (GitHub Pages serves docs/).
@@ -22,6 +24,7 @@ DATA = REPO / "docs/data"
 LEAGUE = 71750
 BASE = f"https://basketball.fantasysports.yahoo.com/nba/{LEAGUE}"
 TEAMS = range(1, 10)  # 9 teams
+SEASON_START = dt.date(2026, 10, 20)  # first night of the 2026-27 NBA season
 WEIGHTS = {"pts": 1, "reb": 1, "ast": 1.5, "stl": 2, "blk": 1.5, "to": -2, "fgm": .5, "fga": -.5, "ftm": .5, "fta": -.5}
 
 sys.path.insert(0, str(YF_HOME))
@@ -109,7 +112,7 @@ def launch(p):
     return p.chromium.launch_persistent_context(scrape.PROFILE, headless=True, user_agent=scrape.USER_AGENT)
 
 
-def fetch(date, team_ids):
+def fetch(date, team_ids, gap=(5, 15)):
     from playwright.sync_api import sync_playwright
     teams = []
     with sync_playwright() as p:
@@ -118,7 +121,7 @@ def fetch(date, team_ids):
         try:
             for n, t in enumerate(team_ids):
                 if n:
-                    time.sleep(random.uniform(5, 15))
+                    time.sleep(random.uniform(*gap))
                 page.goto(f"{BASE}/{t}/team?date={date}&stat1=S&stat2=D", wait_until="domcontentloaded", timeout=45000)
                 page.wait_for_timeout(2500)
                 res = page.evaluate(TEAM_JS)
@@ -173,9 +176,25 @@ def main():
     ap.add_argument("--date", help="US night date (YYYY-MM-DD). Default: yesterday in New York time")
     ap.add_argument("--teams", help="comma-separated team ids (default all)")
     ap.add_argument("--no-push", action="store_true")
+    ap.add_argument("--backfill", type=int, metavar="NIGHTS")
     a = ap.parse_args()
     if (YF_HOME / "PAUSED").exists():
         sys.exit("PAUSED file present")
+    if a.backfill:
+        have = set(json.loads((DATA / "index.json").read_text()).get("days", []))
+        last = dt.datetime.now(ZoneInfo("America/New_York")).date() - dt.timedelta(days=2)
+        todo = [d.isoformat() for d in (SEASON_START + dt.timedelta(days=i) for i in range((last - SEASON_START).days + 1))
+                if d.isoformat() not in have][: a.backfill]
+        if not todo:
+            print("backfill complete"); return
+        for n, date in enumerate(todo):
+            if n:
+                time.sleep(random.uniform(60, 180))
+            print(f"backfill {date}", flush=True)
+            write_day(date, fetch(date, list(TEAMS), gap=(60, 180)), replace_ids=set(TEAMS))
+            if not a.no_push:
+                push(f"backfill {date}")
+        return
     date = a.date or (dt.datetime.now(ZoneInfo("America/New_York")).date() - dt.timedelta(days=1)).isoformat()
     ids = [int(x) for x in a.teams.split(",")] if a.teams else list(TEAMS)
     if a.run == "late":
