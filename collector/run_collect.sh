@@ -12,5 +12,5 @@ LOG="$YF/logs/mzs_$(date +%F).log"
 # Only one Chromium may use the Yahoo profile at a time: wait (up to 10 min) for the 08:00 morning summary to finish.
 for i in $(seq 60); do pgrep -f "$YF/profile" >/dev/null || break; sleep 10; done
 echo "=== mzs $MODE $(date -Is)" >> "$LOG"
-if [ "$MODE" = backfill ]; then ARGS="--backfill 4"; else ARGS="--run $MODE"; fi
+if [ "$MODE" = backfill ]; then ARGS="--backfill 8"; else ARGS="--run $MODE"; fi
 flock -w 600 /tmp/yahoo-profile.lock python3 collector/collect.py $ARGS >> "$LOG" 2>&1

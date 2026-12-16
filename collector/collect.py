@@ -4,8 +4,8 @@
   collect.py --run morning   08:00 Israel: yesterday's US night, every team page (9 loads)
   collect.py --run late      11:00 Israel: re-load only teams that still had unfinished games
   collect.py --date YYYY-MM-DD --teams 3,7   manual
-  collect.py --backfill 4    fill the 4 oldest missing nights since the season start,
-                             one page every 1-3 minutes (approved by Yoni 2026-12-16)
+  collect.py --backfill 8    fill the 4 oldest missing nights since the season start,
+                             one page every 30-90 seconds (approved by Yoni 2026-12-16)
 
 Writes docs/data/days/<date>.json and docs/data/index.json in the site repo, then
 git commit + push (GitHub Pages serves docs/).
@@ -189,9 +189,9 @@ def main():
             print("backfill complete"); return
         for n, date in enumerate(todo):
             if n:
-                time.sleep(random.uniform(60, 180))
+                time.sleep(random.uniform(30, 90))
             print(f"backfill {date}", flush=True)
-            write_day(date, fetch(date, list(TEAMS), gap=(60, 180)), replace_ids=set(TEAMS))
+            write_day(date, fetch(date, list(TEAMS), gap=(30, 90)), replace_ids=set(TEAMS))
             if not a.no_push:
                 push(f"backfill {date}")
         return
