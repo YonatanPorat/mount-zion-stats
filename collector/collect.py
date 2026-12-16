@@ -23,7 +23,8 @@ REPO = Path(os.environ.get("MZS_REPO", Path.home() / "claude-home/mount-zion-sta
 DATA = REPO / "docs/data"
 LEAGUE = 71750
 BASE = f"https://basketball.fantasysports.yahoo.com/nba/{LEAGUE}"
-TEAMS = range(1, 10)  # 9 teams
+# Team ids are not 1-9: Yahoo skipped 3, 8, 11 (seen in the standings / nav links, 2026-12-16).
+TEAMS = (1, 2, 4, 5, 6, 7, 9, 10, 12)
 SEASON_START = dt.date(2026, 10, 20)  # first night of the 2026-27 NBA season
 WEIGHTS = {"pts": 1, "reb": 1, "ast": 1.5, "stl": 2, "blk": 1.5, "to": -2, "fgm": .5, "fga": -.5, "ftm": .5, "fta": -.5}
 
@@ -36,23 +37,29 @@ sys.argv = _argv
 # change in column order does not break it.
 TEAM_JS = r"""() => {
   const norm = s => (s || '').replace(/\s+/g, ' ').trim();
-  const teamName = norm((document.querySelector('.Navtarget .team-name, [class*=team-name], .Z-1 a') || {}).innerText)
-                || norm(document.title.split('|')[0]);
+  // The page title is "<league> - <team name> | Fantasy Basketball | Yahoo! Sports"; the team
+  // name is the same "Team Name" the standings (and the morning summary) use.
+  const title = norm(document.title.split('|')[0]);
+  const teamName = title.replace(/^Mount Zion\s+-\s+/, '');
   const out = [];
   for (const table of document.querySelectorAll('table[id^=statTable]')) {
-    const heads = [...table.querySelectorAll('thead tr:last-child th')].map(th => norm(th.innerText));
+    let heads = [...table.querySelectorAll('thead tr:last-child th')]
+      .flatMap(th => Array(th.colSpan || 1).fill(norm(th.innerText)));
     for (const tr of table.querySelectorAll('tbody tr')) {
       const tds = [...tr.querySelectorAll('td')];
       if (!tds.length) continue;
       const a = tr.querySelector('a.name, a[class*=name]');
       if (!a) continue;
-      const cell = {}; heads.forEach((h, i) => { if (tds[i]) cell[h] = norm(tds[i].innerText); });
-      const sel = tr.querySelector('select');
-      const slot = sel ? sel.value : norm((tr.querySelector('.pos-label, [class*=pos-label]') || tds[0]).innerText);
-      const tp = [...tr.querySelectorAll('span')].map(s => norm(s.innerText)).find(t => / - /.test(t)) || '';
+      // Other managers' rosters have no "Edit" cell: drop that header so columns line up.
+      const hs = tds.length < heads.length ? heads.filter(h => h !== 'Edit') : heads;
+      const cell = {}; hs.forEach((h, i) => { if (h && tds[i] && !(h in cell)) cell[h] = norm(tds[i].innerText); });
+      const slot = norm((tr.querySelector('.pos-label, [class*=pos-label]') || tds[0]).innerText);
+      const tp = [...tr.querySelectorAll('span')].map(s => norm(s.innerText)).find(t => /^[A-Z]{2,4} - /.test(t)) || '';
       const inj = tr.querySelector('[class*=injury], .F-injury');
+      const game = [...tr.querySelectorAll('span, a')].map(s => norm(s.innerText))
+                     .find(t => /(@|vs) [A-Z]{2,4}$/.test(t) && /\d|Final|Q\d|OT|Half/.test(t)) || '';
       out.push({ slot, name: norm(a.innerText), teampos: tp, status: inj ? norm(inj.innerText) : '',
-                 text: norm(tr.innerText).slice(0, 200), cell });
+                 game, text: norm(tr.innerText).slice(0, 200), cell });
     }
   }
   return { teamName, rows: out, url: location.href, login: /login\.yahoo/.test(location.href) };
@@ -74,30 +81,38 @@ def pick(cell, *names):
     return None
 
 
+def split_pair(v):
+    a, _, b = str(v or "").partition("/")
+    return num(a), num(b)
+
+
 def parse_row(r):
     c = r["cell"]
-    nba, pos = (r["teampos"].split(" - ", 1) + [""])[:2] if " - " in r["teampos"] else ("", "")
+    nba, pos = r["teampos"].split(" - ", 1) if " - " in r["teampos"] else ("", "")
     fpts = num(pick(c, "Fan Pts", "FanPts", "Pts*"))
-    fg = pick(c, "FGM/A", "FGM/FGA") or ""
-    ft = pick(c, "FTM/A", "FTM/FTA") or ""
-    mins = pick(c, "Min", "MIN")
+    mins = pick(c, "MIN*", "MIN", "Min")
     played = bool(mins) and mins not in ("-", "0", "0:00", "DNP")
     stats = None
     if played:
-        fgm, fga = (fg.split("/") + ["", ""])[:2]
-        ftm, fta = (ft.split("/") + ["", ""])[:2]
+        fgm, fga = (num(pick(c, "FGM")), num(pick(c, "FGA"))) if pick(c, "FGM") is not None else split_pair(pick(c, "FGM/A"))
+        ftm, fta = (num(pick(c, "FTM")), num(pick(c, "FTA"))) if pick(c, "FTM") is not None else split_pair(pick(c, "FTM/A"))
         stats = {"pts": num(pick(c, "PTS")), "reb": num(pick(c, "REB")), "ast": num(pick(c, "AST")),
                  "stl": num(pick(c, "ST", "STL")), "blk": num(pick(c, "BLK")), "to": num(pick(c, "TO")),
-                 "fgm": num(fgm), "fga": num(fga), "ftm": num(ftm), "fta": num(fta),
+                 "fgm": fgm, "fga": fga, "ftm": ftm, "fta": fta,
                  "tpm": num(pick(c, "3PTM", "3PM")), "min": mins}
         stats = {k: (int(v) if isinstance(v, float) and v.is_integer() else v) for k, v in stats.items()}
         if fpts is None and all(stats.get(k) is not None for k in WEIGHTS):
             fpts = sum(stats[k] * w for k, w in WEIGHTS.items())
-    game = pick(c, "Opp", "Opponent", "Status") or ""
-    final = played and not re.search(r"\b(Q[1-4]|OT|Half|Halftime|\d+:\d\d\s*(1st|2nd|3rd|4th))\b", r["text"])
+    # r["game"] is e.g. "W, 117-113 @ CLE" (final) or "Q4 1:29, 105-118 vs DEN" (in progress).
+    game = r.get("game") or ""
+    opp = pick(c, "Opp", "Opponent") or ""
+    live = bool(re.search(r"\b(Q[1-4]|OT\d?|Half|Halftime|End)\b|\d+:\d\d", game.split(",")[0]))
+    final = bool(re.match(r"^[WL]\b", game)) or "Final" in game
+    has_game = bool(opp) and opp != "-"
     return {"name": r["name"], "nba": nba.strip(), "pos": pos.strip(), "slot": r["slot"] or "BN",
-            "status": r["status"], "game": game, "played": played,
-            "fpts": fpts if played else None, "stats": stats, "final": final or not played}
+            "status": r["status"], "opp": opp, "game": game, "played": played,
+            "fpts": fpts if played else None, "stats": stats,
+            "final": (final and not live) or not has_game}
 
 
 def is_starter(slot):
@@ -108,8 +123,17 @@ def launch(p):
     """Same launch settings as the other Yahoo scripts (scrape.launch if it exists)."""
     if hasattr(scrape, "launch"):
         return scrape.launch(p)
+    # Identical to scrape.py / morning.py: cookies are stored without the GNOME keyring
+    # (--password-store=basic, since 2026-12-03), and ads/images are blocked (2026-12-12 hangs).
     os.environ.setdefault("DBUS_SESSION_BUS_ADDRESS", "unix:path=/run/user/1000/bus")
-    return p.chromium.launch_persistent_context(scrape.PROFILE, headless=True, user_agent=scrape.USER_AGENT)
+    ctx = p.chromium.launch_persistent_context(
+        scrape.PROFILE, headless=True, user_agent=scrape.USER_AGENT,
+        args=["--password-store=basic"])
+    ctx.route("**/*", scrape.block_extras)
+    return ctx
+
+
+SAVE_HTML = os.environ.get("MZS_SAVE_HTML")
 
 
 def fetch(date, team_ids, gap=(5, 15)):
@@ -122,8 +146,15 @@ def fetch(date, team_ids, gap=(5, 15)):
             for n, t in enumerate(team_ids):
                 if n:
                     time.sleep(random.uniform(*gap))
-                page.goto(f"{BASE}/{t}/team?date={date}&stat1=S&stat2=D", wait_until="domcontentloaded", timeout=45000)
+                url = f"{BASE}/{t}/team?date={date}&stat1=S&stat2=D"
+                resp = page.goto(url, wait_until="domcontentloaded", timeout=45000)
+                if "login.yahoo.com" in page.url:
+                    raise SystemExit(f"STOP: login page on team {t} - log in again with open_login_plain.sh")
+                if resp is None or resp.status >= 400:
+                    raise SystemExit(f"STOP: HTTP {resp.status if resp else '?'} on {url} - no retry")
                 page.wait_for_timeout(2500)
+                if SAVE_HTML:
+                    (Path(SAVE_HTML) / f"team{t}_{date}.html").write_text(page.content())
                 res = page.evaluate(TEAM_JS)
                 if res["login"] or not res["rows"]:
                     raise SystemExit(f"STOP: team {t} page has no roster (login={res['login']}) {res['url']}")
@@ -165,8 +196,10 @@ def push(msg):
     if subprocess.run(git + ["diff", "--cached", "--quiet"]).returncode == 0:
         print("nothing to push"); return
     subprocess.run(git + ["commit", "-q", "-m", msg], check=True)
-    subprocess.run(git + ["pull", "-q", "--rebase"], check=True)
-    subprocess.run(git + ["push", "-q"], check=True)
+    # A failed pull/push (e.g. no network or deploy key) leaves the commit local; the next run pushes it.
+    if (subprocess.run(git + ["pull", "-q", "--rebase"]).returncode
+            or subprocess.run(git + ["push", "-q"]).returncode):
+        print("committed locally, push failed:", msg); return
     print("pushed:", msg)
 
 
@@ -177,14 +210,18 @@ def main():
     ap.add_argument("--teams", help="comma-separated team ids (default all)")
     ap.add_argument("--no-push", action="store_true")
     ap.add_argument("--backfill", type=int, metavar="NIGHTS")
+    ap.add_argument("--since", help="backfill: only nights from this date on (YYYY-MM-DD)")
+    ap.add_argument("--newest-first", action="store_true", help="backfill: most recent missing nights first")
     a = ap.parse_args()
     if (YF_HOME / "PAUSED").exists():
         sys.exit("PAUSED file present")
     if a.backfill:
         have = set(json.loads((DATA / "index.json").read_text()).get("days", []))
         last = dt.datetime.now(ZoneInfo("America/New_York")).date() - dt.timedelta(days=2)
-        todo = [d.isoformat() for d in (SEASON_START + dt.timedelta(days=i) for i in range((last - SEASON_START).days + 1))
-                if d.isoformat() not in have][: a.backfill]
+        first = dt.date.fromisoformat(a.since) if a.since else SEASON_START
+        todo = [d.isoformat() for d in (first + dt.timedelta(days=i) for i in range((last - first).days + 1))
+                if d.isoformat() not in have]
+        todo = (todo[::-1] if a.newest_first else todo)[: a.backfill]
         if not todo:
             print("backfill complete"); return
         for n, date in enumerate(todo):

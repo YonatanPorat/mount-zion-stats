@@ -1,2 +1,51 @@
-{"league":{"id":71750,"name":"Mount Zion","season":"2026-27","scoring":"PTS 1 · REB 1 · AST 1.5 · STL 2 · BLK 1.5 · TO -2 · FGM +0.5 · FGA -0.5 · FTM +0.5 · FTA -0.5"},
- "updated":null,"teams":[],"standings":[],"days":[]}
+{
+ "league": {
+  "id": 71750,
+  "name": "Mount Zion",
+  "season": "2026-27",
+  "scoring": "PTS 1 · REB 1 · AST 1.5 · STL 2 · BLK 1.5 · TO -2 · FGM +0.5 · FGA -0.5 · FTM +0.5 · FTA -0.5"
+ },
+ "updated": "2026-12-16T08:58:46+02:00",
+ "teams": [
+  {
+   "id": 1,
+   "name": "EZis"
+  },
+  {
+   "id": 2,
+   "name": "Dafni’s Underdog"
+  },
+  {
+   "id": 4,
+   "name": "Made u look"
+  },
+  {
+   "id": 5,
+   "name": "Sonix & Ref"
+  },
+  {
+   "id": 6,
+   "name": "The A Team"
+  },
+  {
+   "id": 7,
+   "name": "Yoni's Yumbelievable Team"
+  },
+  {
+   "id": 9,
+   "name": "Migos & B-hoes"
+  },
+  {
+   "id": 10,
+   "name": "Daniel's Slam-Dunk Team"
+  },
+  {
+   "id": 12,
+   "name": "REDEEM TEAM"
+  }
+ ],
+ "standings": [],
+ "days": [
+  "2026-12-15"
+ ]
+}
