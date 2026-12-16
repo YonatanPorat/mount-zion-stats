@@ -61,11 +61,15 @@ const hideTip = () => { tip.hidden = true; };
 
 /* ---------- data ---------- */
 async function load() {
+  if (window.MZS_INLINE) { return ingest(window.MZS_INLINE.index, window.MZS_INLINE.days); }
   const bust = "?t=" + Date.now();
   const idx = await (await fetch("data/index.json" + bust)).json();
+  const days = await Promise.all(idx.days.map((d) => fetch(`data/days/${d}.json${bust}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+  ingest(idx, days);
+}
+function ingest(idx, days) {
   STATE.index = idx;
   for (const t of idx.teams) STATE.teams[t.id] = t;
-  const days = await Promise.all(idx.days.map((d) => fetch(`data/days/${d}.json${bust}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
   STATE.days = days.filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
   for (const d of STATE.days) {
     STATE.byDate[d.date] = d;
