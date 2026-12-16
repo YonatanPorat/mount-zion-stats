@@ -2,8 +2,8 @@
 /* Mount Zion league stats. Reads data/index.json + data/days/<date>.json (written by the collector). */
 
 const STATE = { index: null, days: [], byDate: {}, teams: {}, curDay: null, curWeek: null, focus: null, sortKey: "total", shown: 40 };
-const HEB_DAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
-const NBA_DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+const HEB_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const NBA_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /* ---------- tiny DOM helpers (names are untrusted: always textContent) ---------- */
 function el(tag, attrs, ...kids) {
@@ -29,10 +29,10 @@ const $ = (id) => document.getElementById(id);
 const fmt = (x) => (x == null ? "—" : (Math.round(x * 10) / 10).toLocaleString("en-US", { maximumFractionDigits: 1 }));
 const parseD = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)); };
 const isoD = (dt) => dt.toISOString().slice(0, 10);
-const dShort = (s) => { const d = parseD(s); return `${d.getUTCDate()}/${d.getUTCMonth() + 1}`; };
-const dLong = (s) => { const d = parseD(s); return `יום ${NBA_DAYS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`; };
+const dShort = (s) => { const d = parseD(s); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+const dLong = (s) => { const d = parseD(s); return `${NBA_DAYS[d.getUTCDay()]} ${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
 const isStarter = (p) => p.slot && p.slot !== "BN" && p.slot !== "IL" && p.slot !== "IR";
-const teamName = (id) => (STATE.teams[id] ? STATE.teams[id].name : `קבוצה ${id}`);
+const teamName = (id) => (STATE.teams[id] ? STATE.teams[id].name : `Team ${id}`);
 
 /* ---------- tooltip ---------- */
 const tip = $("tip");
@@ -106,7 +106,7 @@ function allPerformances() {
 /* ---------- reusable horizontal bar list ---------- */
 function barList(container, items, opts = {}) {
   container.replaceChildren();
-  if (!items.length) { container.append(el("div", { class: "empty", text: "אין נתונים עדיין" })); return; }
+  if (!items.length) { container.append(el("div", { class: "empty", text: "No data yet" })); return; }
   const max = Math.max(...items.map((i) => i.v), 1);
   items.forEach((it, i) => {
     const row = el("div", { class: "bar-row" + (opts.onClick ? " click" : "") + (opts.selected === it.id ? " sel" : ""), tabindex: opts.onClick ? 0 : null, role: opts.onClick ? "button" : null });
@@ -129,10 +129,10 @@ function tile(k, v, w, s, hot) {
 }
 function statLine(st) {
   if (!st) return "";
-  const parts = [`${st.pts} נק׳`, `${st.reb} ריב׳`, `${st.ast} אס׳`];
-  if (st.stl) parts.push(`${st.stl} חט׳`);
-  if (st.blk) parts.push(`${st.blk} חס׳`);
-  if (st.to) parts.push(`${st.to} איב׳`);
+  const parts = [`${st.pts} pts`, `${st.reb} reb`, `${st.ast} ast`];
+  if (st.stl) parts.push(`${st.stl} stl`);
+  if (st.blk) parts.push(`${st.blk} blk`);
+  if (st.to) parts.push(`${st.to} to`);
   return parts.join(" · ");
 }
 
@@ -153,27 +153,27 @@ function renderNight() {
   const benchBest = [...d.teams].sort((a, b) => b.bench - a.bench)[0];
   const leader = ranked[0], best = perfs[0];
   const tiles = $("night-tiles"); tiles.replaceChildren(
-    tile("מוביל הערב", fmt(leader.total), leader.name, ranked[1] ? `פער של ${fmt(leader.total - ranked[1].total)} מהמקום השני` : "", true),
-    best ? tile("שחקן הערב", fmt(best.fpts), best.name, `${teamName(best.team)} · ${statLine(best.stats)}`) : tile("שחקן הערב", "—"),
-    tile("ממוצע לקבוצה", fmt(ranked.reduce((s, t) => s + t.total, 0) / ranked.length), `${starterPerfs.length} שחקנים בהרכב שיחקו`, ""),
-    benchBest && benchBest.bench > 0 ? tile("הוחמץ על הספסל", fmt(benchBest.bench), benchBest.name, "נקודות של שחקני ספסל") : tile("הוחמץ על הספסל", "0", "אף אחד", "")
+    tile("Top team of the night", fmt(leader.total), leader.name, ranked[1] ? `${fmt(leader.total - ranked[1].total)} ahead of 2nd place` : "", true),
+    best ? tile("Player of the night", fmt(best.fpts), best.name, `${teamName(best.team)} · ${statLine(best.stats)}`) : tile("Player of the night", "—"),
+    tile("Team average", fmt(ranked.reduce((s, t) => s + t.total, 0) / ranked.length), `${starterPerfs.length} starters played`, ""),
+    benchBest && benchBest.bench > 0 ? tile("Left on the bench", fmt(benchBest.bench), benchBest.name, "points scored by benched players") : tile("Left on the bench", "0", "Nobody", "")
   );
   barList($("night-bars"), ranked.map((t) => ({ id: t.id, label: t.name, v: t.total, t })), {
     onClick: (it) => openRoster(d, it.t),
-    tip: (it) => [{ label: "בהרכב", value: fmt(it.t.total) }, { label: "על הספסל", value: fmt(it.t.bench) }, { label: "שחקנים ששיחקו", value: String(it.t.players.filter((p) => isStarter(p) && p.played !== false && p.fpts != null).length) }],
+    tip: (it) => [{ label: "Starters", value: fmt(it.t.total) }, { label: "Bench", value: fmt(it.t.bench) }, { label: "Starters who played", value: String(it.t.players.filter((p) => isStarter(p) && p.played !== false && p.fpts != null).length) }],
   });
   const top = $("night-top"); top.replaceChildren();
   for (const p of perfs.slice(0, 10)) {
-    const nm = el("div", {}, el("span", { class: "pn", text: p.name }), isStarter(p) ? null : el("span", { class: "bn-tag", text: "ספסל" }));
+    const nm = el("div", {}, el("span", { class: "pn", text: p.name }), isStarter(p) ? null : el("span", { class: "bn-tag", text: "bench" }));
     top.append(el("li", {}, el("div", {}, nm, el("div", { class: "pm", text: `${teamName(p.team)} · ${p.nba || ""} · ${statLine(p.stats)}` })), el("span", { class: "pv", text: fmt(p.fpts) })));
   }
-  if (!perfs.length) top.append(el("li", { class: "empty", text: "לא היו משחקים בערב הזה" }));
+  if (!perfs.length) top.append(el("li", { class: "empty", text: "No games this night" }));
 }
 function openRoster(day, t) {
   $("roster-card").hidden = false;
-  $("roster-title").textContent = `${t.name} · ${fmt(t.total)} נק׳`;
+  $("roster-title").textContent = `${t.name} · ${fmt(t.total)} pts`;
   const tb = $("roster-table"); tb.replaceChildren();
-  tb.append(el("thead", {}, el("tr", {}, ["עמדה", "שחקן", "NBA", "נק׳ פנטזי", "נק׳", "ריב׳", "אס׳", "חט׳", "חס׳", "איב׳", "קליעות", "עונשין"].map((h, i) => el("th", { class: i >= 3 ? "num" : null, text: h })))));
+  tb.append(el("thead", {}, el("tr", {}, ["Slot", "Player", "NBA", "Fan Pts", "PTS", "REB", "AST", "STL", "BLK", "TO", "FG", "FT"].map((h, i) => el("th", { class: i >= 3 ? "num" : null, text: h })))));
   const body = el("tbody");
   const order = { G: 0, PG: 0, SG: 0, F: 1, SF: 1, PF: 1, C: 2, UTIL: 3, BN: 4, IL: 5, IR: 5 };
   const ps = [...t.players].sort((a, b) => (order[a.slot] ?? 4) - (order[b.slot] ?? 4) || (b.fpts ?? -99) - (a.fpts ?? -99));
@@ -186,7 +186,7 @@ function openRoster(day, t) {
     body.append(el("tr", { class: cls || null },
       el("td", {}, el("span", { class: "slot" + (starter ? " st" : ""), text: p.slot })),
       el("td", { text: p.name }), el("td", { text: p.nba || "" }),
-      el("td", { class: "num big", text: p.fpts == null ? (p.played === false ? "לא שיחק" : "—") : fmt(p.fpts) }),
+      el("td", { class: "num big", text: p.fpts == null ? (p.played === false ? "DNP" : "—") : fmt(p.fpts) }),
       n(st.pts), n(st.reb), n(st.ast), n(st.stl), n(st.blk), n(st.to),
       el("td", { class: "num", text: p.stats ? `${st.fgm}/${st.fga}` : "—" }), el("td", { class: "num", text: p.stats ? `${st.ftm}/${st.fta}` : "—" })));
   }
@@ -212,10 +212,10 @@ function renderWeek() {
   const mostWins = Object.entries(dayWins).sort((a, b) => b[1] - a[1])[0];
   const lead = tot[0];
   $("week-tiles").replaceChildren(
-    tile("מוביל השבוע", fmt(lead.v), teamName(lead.id), tot[1] ? `פער של ${fmt(lead.v - tot[1].v)}` : "", true),
-    bestPlayer ? tile("המשחק הכי טוב בשבוע", fmt(bestPlayer.fpts), bestPlayer.name, `${teamName(bestPlayer.team)} · ${dLong(bestPlayer.date)}`) : tile("המשחק הכי טוב בשבוע", "—"),
-    tile("הערב הכי טוב בשבוע", fmt(bestNight.v), teamName(bestNight.id), dLong(bestNight.date)),
-    mostWins ? tile("הכי הרבה כתרים יומיים", mostWins[1], teamName(+mostWins[0]), `מתוך ${w.days.length} ימים`) : tile("כתרים יומיים", "—")
+    tile("Week leader", fmt(lead.v), teamName(lead.id), tot[1] ? `${fmt(lead.v - tot[1].v)} ahead of 2nd` : "", true),
+    bestPlayer ? tile("Best game of the week", fmt(bestPlayer.fpts), bestPlayer.name, `${teamName(bestPlayer.team)} · ${dLong(bestPlayer.date)}`) : tile("Best game of the week", "—"),
+    tile("Best team night", fmt(bestNight.v), teamName(bestNight.id), dLong(bestNight.date)),
+    mostWins ? tile("Most nightly wins", mostWins[1], teamName(+mostWins[0]), `out of ${w.days.length} nights`) : tile("Nightly wins", "—")
   );
   barList($("week-bars"), tot.map((t) => ({ id: t.id, label: teamName(t.id), v: t.v })), {
     tip: (it) => w.days.map((d) => ({ label: dShort(d.date), value: fmt((d.teams.find((t) => t.id === it.id) || {}).total) })),
@@ -223,7 +223,7 @@ function renderWeek() {
   heatmap($("week-heat"), w, tot.map((t) => t.id));
   // all weeks table
   const tb = $("weeks-table"); tb.replaceChildren();
-  tb.append(el("thead", {}, el("tr", {}, ["שבוע", "תאריכים", "מוביל", "נק׳", "שני", "נק׳"].map((h, i) => el("th", { class: i === 3 || i === 5 ? "num" : null, text: h })))));
+  tb.append(el("thead", {}, el("tr", {}, ["Week", "Dates", "Winner", "Pts", "Runner-up", "Pts"].map((h, i) => el("th", { class: i === 3 || i === 5 ? "num" : null, text: h })))));
   const body = el("tbody");
   for (const x of [...ws].reverse()) {
     const t = weekTotals(x);
@@ -246,18 +246,18 @@ function heatmap(container, w, order) {
   container.replaceChildren();
   const labW = 150, cw = 52, ch = 30, top = 24;
   const W = labW + cw * w.days.length, H = top + ch * order.length;
-  const s = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "ניקוד יומי לפי קבוצה", style: `max-width:${W}px` });
+  const s = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Daily points by team", style: `max-width:${W}px` });
   let max = 1; const winners = {};
   for (const d of w.days) { const r = [...d.teams].sort((a, b) => b.total - a.total); winners[d.date] = r[0] && r[0].total > 0 ? r[0].id : null; for (const t of d.teams) max = Math.max(max, t.total); }
-  w.days.forEach((d, j) => s.append(sv("text", { x: W - labW - j * cw - cw / 2, y: 14, "text-anchor": "middle", class: "heat-day" }, `${HEB_DAYS[parseD(d.date).getUTCDay()]} ${dShort(d.date)}`)));
+  w.days.forEach((d, j) => s.append(sv("text", { x: labW + j * cw + cw / 2, y: 14, "text-anchor": "middle", class: "heat-day" }, `${HEB_DAYS[parseD(d.date).getUTCDay()]} ${dShort(d.date)}`)));
   order.forEach((id, i) => {
     const y = top + i * ch;
-    s.append(sv("text", { x: W - 4, y: y + ch / 2 + 4, "text-anchor": "end", class: "heat-lab" }, teamName(id).slice(0, 20)));
+    s.append(sv("text", { x: 0, y: y + ch / 2 + 4, "text-anchor": "start", class: "heat-lab" }, teamName(id).slice(0, 20)));
     w.days.forEach((d, j) => {
       const t = d.teams.find((x) => x.id === id); const v = t ? t.total : 0;
-      const x = W - labW - (j + 1) * cw;
+      const x = labW + j * cw;
       const r = sv("rect", { x: x + 1, y: y + 1, width: cw - 2, height: ch - 2, rx: 4, fill: seqColor(v, max), class: "cell", tabindex: 0 });
-      const show = (e) => showTip(e, `${teamName(id)} · ${dLong(d.date)}`, [{ label: "נקודות", value: fmt(v) }]);
+      const show = (e) => showTip(e, `${teamName(id)} · ${dLong(d.date)}`, [{ label: "Points", value: fmt(v) }]);
       r.addEventListener("pointermove", show); r.addEventListener("pointerleave", hideTip);
       r.addEventListener("focus", (e) => { const b = r.getBoundingClientRect(); show({ clientX: b.right, clientY: b.bottom }); }); r.addEventListener("blur", hideTip);
       s.append(r);
@@ -274,38 +274,38 @@ function renderRecords() {
   const playedNights = nights.filter((n) => n.total > 0);
   const recs = [];
   const bestP = [...perfs].sort((a, b) => b.fpts - a.fpts)[0];
-  if (bestP) recs.push(["🔥", "שיא שחקן במשחק אחד", fmt(bestP.fpts), bestP.name, `${teamName(bestP.team)} · ${dLong(bestP.date)} · ${statLine(bestP.stats)}`]);
+  if (bestP) recs.push(["🔥", "Best single-player game", fmt(bestP.fpts), bestP.name, `${teamName(bestP.team)} · ${dLong(bestP.date)} · ${statLine(bestP.stats)}`]);
   const bestN = [...nights].sort((a, b) => b.total - a.total)[0];
-  if (bestN) recs.push(["🚀", "הכי הרבה נקודות בערב אחד", fmt(bestN.total), bestN.name, dLong(bestN.date)]);
+  if (bestN) recs.push(["🚀", "Most team points in one night", fmt(bestN.total), bestN.name, dLong(bestN.date)]);
   const ws = weeks().filter((w) => w.days.length === 7 || w === weeks()[weeks().length - 1]);
   let bestW = null; for (const w of ws) { const t = weekTotals(w)[0]; if (t && (!bestW || t.v > bestW.v)) bestW = { ...t, w }; }
-  if (bestW) recs.push(["📅", "השבוע הכי גדול", fmt(bestW.v), teamName(bestW.id), `שבוע ${bestW.w.num} · ${dShort(bestW.w.days[0].date)}–${dShort(bestW.w.days[bestW.w.days.length - 1].date)}`]);
+  if (bestW) recs.push(["📅", "Biggest week", fmt(bestW.v), teamName(bestW.id), `Week ${bestW.w.num} · ${dShort(bestW.w.days[0].date)}–${dShort(bestW.w.days[bestW.w.days.length - 1].date)}`]);
   const benchN = [...nights].sort((a, b) => b.bench - a.bench)[0];
-  if (benchN && benchN.bench > 0) recs.push(["🪑", "הכי הרבה נקודות שהוחמצו על הספסל", fmt(benchN.bench), benchN.name, dLong(benchN.date)]);
+  if (benchN && benchN.bench > 0) recs.push(["🪑", "Most points left on the bench", fmt(benchN.bench), benchN.name, dLong(benchN.date)]);
   // biggest margin of victory in a night
   let margin = null;
   for (const d of STATE.days) { const r = [...d.teams].sort((a, b) => b.total - a.total); if (r[1] && r[0].total > 0) { const m = r[0].total - r[1].total; if (!margin || m > margin.m) margin = { m, t: r[0], d: d.date, second: r[1] }; } }
-  if (margin) recs.push(["💥", "הניצחון היומי הכי גדול", "+" + fmt(margin.m), margin.t.name, `${dLong(margin.d)} · על ${margin.second.name}`]);
+  if (margin) recs.push(["💥", "Biggest nightly win", "+" + fmt(margin.m), margin.t.name, `${dLong(margin.d)} · over ${margin.second.name}`]);
   // daily crown streak
   let streak = null, cur = null;
   for (const d of STATE.days) { const r = [...d.teams].sort((a, b) => b.total - a.total); if (!r[0] || r[0].total <= 0) continue; if (cur && cur.id === r[0].id) cur.n++; else cur = { id: r[0].id, n: 1, from: d.date }; cur.to = d.date; if (!streak || cur.n > streak.n) streak = { ...cur }; }
-  if (streak && streak.n > 1) recs.push(["👑", "רצף כתרים יומיים", streak.n, teamName(streak.id), `${dShort(streak.from)}–${dShort(streak.to)}`]);
+  if (streak && streak.n > 1) recs.push(["👑", "Longest nightly-win streak", streak.n, teamName(streak.id), `${dShort(streak.from)}–${dShort(streak.to)}`]);
   const worstN = [...playedNights].sort((a, b) => a.total - b.total)[0];
-  if (worstN) recs.push(["🧊", "הערב הכי קר", fmt(worstN.total), worstN.name, dLong(worstN.date)]);
+  if (worstN) recs.push(["🧊", "Coldest night", fmt(worstN.total), worstN.name, dLong(worstN.date)]);
   // player with most 40+ games
   const big = {}; for (const p of perfs) if (p.fpts >= 40) big[p.name] = (big[p.name] || 0) + 1;
   const bigTop = Object.entries(big).sort((a, b) => b[1] - a[1])[0];
-  if (bigTop) recs.push(["⭐", "הכי הרבה משחקים של 40+", bigTop[1], bigTop[0], "משחקים עם 40 נקודות פנטזי ומעלה"]);
+  if (bigTop) recs.push(["⭐", "Most 40+ games", bigTop[1], bigTop[0], "games with 40+ fantasy points"]);
   const pa = playerAgg().filter((a) => a.gp > 0);
   const mvp = [...pa].sort((a, b) => b.total - a.total)[0];
-  if (mvp) recs.push(["🐐", "שחקן העונה (סה״כ נקודות)", fmt(mvp.total), mvp.name, `${teamName(mvp.team)} · ${mvp.gp} משחקים · ממוצע ${fmt(mvp.avg)}`]);
+  if (mvp) recs.push(["🐐", "Player of the season (total)", fmt(mvp.total), mvp.name, `${teamName(mvp.team)} · ${mvp.gp} games · ${fmt(mvp.avg)} avg`]);
   const minGp = Math.min(5, Math.max(1, Math.floor(STATE.days.length / 4)));
   const bestAvg = [...pa].filter((a) => a.gp >= minGp).sort((a, b) => b.avg - a.avg)[0];
-  if (bestAvg) recs.push(["📈", "הממוצע הכי גבוה", fmt(bestAvg.avg), bestAvg.name, `${teamName(bestAvg.team)} · ${bestAvg.gp} משחקים`]);
+  if (bestAvg) recs.push(["📈", "Highest average", fmt(bestAvg.avg), bestAvg.name, `${teamName(bestAvg.team)} · ${bestAvg.gp} games`]);
   const realPts = [...perfs].filter((p) => p.stats).sort((a, b) => b.stats.pts - a.stats.pts)[0];
-  if (realPts) recs.push(["🏀", "הכי הרבה נקודות אמיתיות במשחק", realPts.stats.pts, realPts.name, `${teamName(realPts.team)} · ${dLong(realPts.date)}`]);
+  if (realPts) recs.push(["🏀", "Most real points in a game", realPts.stats.pts, realPts.name, `${teamName(realPts.team)} · ${dLong(realPts.date)}`]);
   const worstP = [...perfs].filter(isStarter).sort((a, b) => a.fpts - b.fpts)[0];
-  if (worstP) recs.push(["🫣", "המשחק הכי גרוע (בהרכב)", fmt(worstP.fpts), worstP.name, `${teamName(worstP.team)} · ${dLong(worstP.date)}`]);
+  if (worstP) recs.push(["🫣", "Worst game (in the lineup)", fmt(worstP.fpts), worstP.name, `${teamName(worstP.team)} · ${dLong(worstP.date)}`]);
 
   $("records-grid").replaceChildren(...recs.map(([ic, k, v, w, s]) => el("div", { class: "rec" }, el("div", { class: "ic", text: ic }), el("div", { class: "k", text: k }), el("div", { class: "v", text: v }), el("div", { class: "w", text: w }), el("div", { class: "s", text: s }))));
 
@@ -321,13 +321,12 @@ function renderTrends() {
   const box = $("cum-chart"); box.replaceChildren();
   const ids = Object.keys(STATE.teams).map(Number);
   const dates = STATE.days.map((d) => d.date);
-  if (dates.length < 2) { box.append(el("div", { class: "empty", text: "הגרף יופיע אחרי יומיים של נתונים" })); renderForm(); return; }
+  if (dates.length < 2) { box.append(el("div", { class: "empty", text: "The chart appears after two days of data" })); renderForm(); return; }
   const cum = {}; for (const id of ids) { let s = 0; cum[id] = STATE.days.map((d) => { const t = d.teams.find((x) => x.id === id); s += t ? t.total : 0; return s; }); }
   const W = 1000, H = 420, L = 56, R = 160, T = 14, B = 30;
   const max = Math.max(...ids.map((id) => cum[id][cum[id].length - 1])) * 1.05 || 1;
-  // RTL page, but time runs left -> right on the chart (standard for sports data)
-  const x = (i) => L + (i / (dates.length - 1)) * (W - L - R), y = (v) => T + (1 - v / max) * (H - T - B);
-  const s = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "נקודות מצטברות לאורך העונה", direction: "ltr" });
+    const x = (i) => L + (i / (dates.length - 1)) * (W - L - R), y = (v) => T + (1 - v / max) * (H - T - B);
+  const s = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Cumulative points over the season", direction: "ltr" });
   const ax = sv("g", { class: "ax" });
   const step = Math.pow(10, Math.floor(Math.log10(max / 4))); const nice = [1, 2, 2.5, 5, 10].map((m) => m * step).find((v) => max / v <= 6);
   for (let v = 0; v <= max; v += nice) { ax.append(sv("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: v === 0 ? "baseline" : "gridline" })); ax.append(sv("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" }, v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + "K" : v)); }
@@ -371,7 +370,7 @@ function renderForm() {
     return { id, avg, avg7, tot: all.reduce((a, b) => a + b, 0), diff: avg7 - avg };
   }).sort((a, b) => b.avg7 - a.avg7);
   const tb = el("table", { class: "tbl" });
-  tb.append(el("thead", {}, el("tr", {}, ["קבוצה", "ממוצע ב-7 ימים", "ממוצע עונתי", "מגמה", "סה״כ במעקב"].map((h, i) => el("th", { class: i ? "num" : null, text: h })))));
+  tb.append(el("thead", {}, el("tr", {}, ["Team", "Last 7 days avg", "Season avg", "Trend", "Total tracked"].map((h, i) => el("th", { class: i ? "num" : null, text: h })))));
   const body = el("tbody");
   for (const r of rows) body.append(el("tr", {}, el("td", { text: teamName(r.id) }), el("td", { class: "num big", text: fmt(r.avg7) }), el("td", { class: "num", text: fmt(r.avg) }),
     el("td", { class: "num " + (r.diff >= 0 ? "up" : "down"), text: (r.diff >= 0 ? "▲ " : "▼ ") + fmt(Math.abs(r.diff)) }), el("td", { class: "num", text: fmt(r.tot) })));
@@ -397,7 +396,7 @@ function renderPlayers() {
   const q = $("player-search").value.trim().toLowerCase();
   let rows = playerAgg().filter((r) => r.gp > 0 && (!q || r.name.toLowerCase().includes(q) || teamName(r.team).toLowerCase().includes(q)));
   const k = STATE.sortKey; rows.sort((a, b) => (b[k] ?? -1) - (a[k] ?? -1));
-  const cols = [["#", null], ["שחקן", null], ["קבוצה בליגה", null], ["NBA", null], ["משחקים", "gp"], ["סה״כ", "total"], ["ממוצע", "avg"], ["נספרו (בהרכב)", "started"], ["שיא", "best"], ["אחרון", "last"]];
+  const cols = [["#", null], ["Player", null], ["Fantasy team", null], ["NBA", null], ["GP", "gp"], ["Total", "total"], ["Avg", "avg"], ["Counted (started)", "started"], ["Best", "best"], ["Last", "last"]];
   const tb = $("players-table"); tb.replaceChildren();
   tb.append(el("thead", {}, el("tr", {}, cols.map(([h, key], i) => el("th", { class: [i >= 4 ? "num" : "", key === k ? "on" : ""].join(" ").trim() || null, text: h, onclick: key ? () => { STATE.sortKey = key; renderPlayers(); } : null })))));
   const body = el("tbody");
@@ -412,8 +411,8 @@ function renderPlayers() {
 /* ---------- boot ---------- */
 function fillSelects() {
   const ds = $("day-select"); ds.replaceChildren(...[...STATE.days].reverse().map((d) => el("option", { value: d.date, text: dLong(d.date) })));
-  const ws = $("week-select"); ws.replaceChildren(...weeks().reverse().map((w) => el("option", { value: w.key, text: `שבוע ${w.num} · ${dShort(w.days[0].date)}–${dShort(w.days[w.days.length - 1].date)}` })));
-  const fs = $("focus-select"); fs.replaceChildren(el("option", { value: "", text: "הדגשה: המוביל" }), ...Object.values(STATE.teams).map((t) => el("option", { value: t.id, text: `הדגשה: ${t.name}` })));
+  const ws = $("week-select"); ws.replaceChildren(...weeks().reverse().map((w) => el("option", { value: w.key, text: `Week ${w.num} · ${dShort(w.days[0].date)}–${dShort(w.days[w.days.length - 1].date)}` })));
+  const fs = $("focus-select"); fs.replaceChildren(el("option", { value: "", text: "Highlight: leader" }), ...Object.values(STATE.teams).map((t) => el("option", { value: t.id, text: `Highlight: ${t.name}` })));
 }
 function bind() {
   const dates = () => STATE.days.map((x) => x.date);
@@ -429,13 +428,13 @@ function bind() {
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", renderWeek);
 }
 (async function main() {
-  try { await load(); } catch (e) { $("updated").textContent = "שגיאה בטעינת הנתונים"; console.error(e); return; }
+  try { await load(); } catch (e) { $("updated").textContent = "Could not load data"; console.error(e); return; }
   const idx = STATE.index;
   $("season").textContent = idx.league.season || "";
-  $("scoring").textContent = idx.league.scoring ? `שיטת הניקוד: ${idx.league.scoring}` : "";
+  $("scoring").textContent = idx.league.scoring ? `Scoring: ${idx.league.scoring}` : "";
   $("demo-banner").hidden = !idx.league.demo;
-  if (idx.updated) { const u = new Date(idx.updated); $("updated").textContent = "עודכן: " + u.toLocaleString("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }); }
-  if (!STATE.days.length) { $("updated").textContent = "עוד אין נתונים. האיסוף הראשון יקרה ב-08:00."; return; }
+  if (idx.updated) { const u = new Date(idx.updated); $("updated").textContent = "Updated " + u.toLocaleString("en-US", { timeZone: "Asia/Jerusalem", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) + " (Israel)"; }
+  if (!STATE.days.length) { $("updated").textContent = "No data yet. The first update runs at 08:00 Israel time."; return; }
   STATE.curDay = STATE.days[STATE.days.length - 1].date;
   STATE.curWeek = weekKey(STATE.curDay);
   fillSelects(); bind();

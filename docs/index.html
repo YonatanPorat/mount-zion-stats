@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mount Zion · ליגת הפנטזי</title>
-<meta name="description" content="סטטיסטיקות יומיות ושבועיות של ליגת הפנטזי Mount Zion">
+<title>Mount Zion · Fantasy League Stats</title>
+<meta name="description" content="Daily and weekly stats for the Mount Zion fantasy basketball league">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏀</text></svg>">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -16,86 +16,86 @@
       <span class="ball" aria-hidden="true"></span>
       <div>
         <h1>Mount Zion</h1>
-        <p class="sub">ליגת פנטזי NBA · עונת <span id="season">—</span></p>
+        <p class="sub">NBA fantasy league · <span id="season">—</span> season</p>
       </div>
     </div>
-    <div class="updated" id="updated">טוען…</div>
+    <div class="updated" id="updated">Loading…</div>
   </div>
-  <nav class="wrap tabs" aria-label="ניווט">
-    <a href="#night">הלילה</a>
-    <a href="#week">השבוע</a>
-    <a href="#records">שיאים</a>
-    <a href="#trends">מגמות</a>
-    <a href="#players">שחקנים</a>
+  <nav class="wrap tabs" aria-label="Sections">
+    <a href="#night">Last night</a>
+    <a href="#week">This week</a>
+    <a href="#records">Records</a>
+    <a href="#trends">Trends</a>
+    <a href="#players">Players</a>
   </nav>
 </header>
 
 <main class="wrap">
-  <div id="demo-banner" class="banner" hidden>נתוני הדגמה בלבד. הנתונים האמיתיים יופיעו אחרי האיסוף הראשון.</div>
+  <div id="demo-banner" class="banner" hidden>Demo data only. Real data appears after the first collection.</div>
 
   <section id="night" class="section">
     <div class="sec-head">
-      <h2>ערב של <span id="night-title">—</span></h2>
+      <h2>Night of <span id="night-title">—</span></h2>
       <div class="daynav">
-        <button id="prev-day" aria-label="יום קודם">›</button>
-        <select id="day-select" aria-label="בחירת תאריך"></select>
-        <button id="next-day" aria-label="יום הבא">‹</button>
+        <button id="prev-day" aria-label="Previous night">‹</button>
+        <select id="day-select" aria-label="Pick a night"></select>
+        <button id="next-day" aria-label="Next night">›</button>
       </div>
     </div>
-    <div id="partial-note" class="note" hidden>חלק מהמשחקים עוד לא הסתיימו בזמן האיסוף. העדכון של 11:00 ישלים אותם.</div>
+    <div id="partial-note" class="note" hidden>Some games were still in progress at collection time. The 11:00 update fills them in.</div>
     <div class="tiles" id="night-tiles"></div>
     <div class="grid2">
       <div class="card">
-        <h3>ניקוד הקבוצות</h3>
-        <p class="hint">לחיצה על קבוצה פותחת את השחקנים שלה</p>
+        <h3>Team scores</h3>
+        <p class="hint">Click a team to see its players</p>
         <div id="night-bars" class="bars"></div>
       </div>
       <div class="card">
-        <h3>10 השחקנים הטובים של הערב</h3>
+        <h3>Top 10 players of the night</h3>
         <ol id="night-top" class="toplist"></ol>
       </div>
     </div>
     <div class="card" id="roster-card" hidden>
-      <div class="roster-head"><h3 id="roster-title"></h3><button class="x" id="roster-close" aria-label="סגירה">×</button></div>
+      <div class="roster-head"><h3 id="roster-title"></h3><button class="x" id="roster-close" aria-label="Close">×</button></div>
       <div class="table-wrap"><table class="tbl" id="roster-table"></table></div>
     </div>
   </section>
 
   <section id="week" class="section">
     <div class="sec-head">
-      <h2>השבוע</h2>
-      <select id="week-select" aria-label="בחירת שבוע"></select>
+      <h2>Week</h2>
+      <select id="week-select" aria-label="Pick a week"></select>
     </div>
     <div class="tiles" id="week-tiles"></div>
     <div class="grid2">
       <div class="card">
-        <h3>סה״כ נקודות בשבוע</h3>
+        <h3>Week totals</h3>
         <div id="week-bars" class="bars"></div>
       </div>
       <div class="card">
-        <h3>ניקוד לפי ימים</h3>
-        <p class="hint">צבע חזק יותר = יותר נקודות. ★ = מוביל היום</p>
+        <h3>Points by night</h3>
+        <p class="hint">Stronger color = more points. ★ = winner of the night</p>
         <div id="week-heat"></div>
       </div>
     </div>
     <div class="card">
-      <h3>מובילי השבועות</h3>
+      <h3>Weekly winners</h3>
       <div class="table-wrap"><table class="tbl" id="weeks-table"></table></div>
     </div>
   </section>
 
   <section id="records" class="section">
-    <div class="sec-head"><h2>היכל התהילה</h2><span class="hint">מאז שהתחלנו לעקוב</span></div>
+    <div class="sec-head"><h2>Hall of fame</h2><span class="hint">Season records</span></div>
     <div class="records" id="records-grid"></div>
     <div class="grid2">
       <div class="card">
-        <h3>כתרים יומיים</h3>
-        <p class="hint">כמה פעמים כל קבוצה סיימה ראשונה בערב</p>
+        <h3>Nightly wins</h3>
+        <p class="hint">How many times each team finished first on a night</p>
         <div id="crowns-bars" class="bars"></div>
       </div>
       <div class="card">
-        <h3>נקודות שנשארו על הספסל</h3>
-        <p class="hint">נקודות של שחקנים ששיחקו אבל ישבו על הספסל בפנטזי</p>
+        <h3>Points left on the bench</h3>
+        <p class="hint">Points scored by players who played but sat on the fantasy bench</p>
         <div id="bench-bars" class="bars"></div>
       </div>
     </div>
@@ -103,35 +103,35 @@
 
   <section id="trends" class="section">
     <div class="sec-head">
-      <h2>מגמות</h2>
-      <select id="focus-select" aria-label="קבוצה מודגשת"></select>
+      <h2>Trends</h2>
+      <select id="focus-select" aria-label="Highlighted team"></select>
     </div>
     <div class="card">
-      <h3>נקודות מצטברות</h3>
-      <p class="hint">רחפו על הגרף כדי לראות את כל הקבוצות באותו יום</p>
+      <h3>Cumulative points</h3>
+      <p class="hint">Hover the chart to see every team on that night</p>
       <div id="cum-chart" class="chart"></div>
     </div>
     <div class="card">
-      <h3>ממוצע 7 ימים אחרונים מול העונה</h3>
+      <h3>Form: last 7 nights vs season</h3>
       <div id="form-table" class="table-wrap"></div>
     </div>
   </section>
 
   <section id="players" class="section">
     <div class="sec-head">
-      <h2>שחקנים</h2>
-      <input id="player-search" type="search" placeholder="חיפוש שחקן או קבוצה" aria-label="חיפוש שחקן">
+      <h2>Players</h2>
+      <input id="player-search" type="search" placeholder="Search player or team" aria-label="Search player">
     </div>
     <div class="card">
       <div class="table-wrap"><table class="tbl sortable" id="players-table"></table></div>
-      <button id="players-more" class="more">הצג עוד</button>
+      <button id="players-more" class="more">Show more</button>
     </div>
   </section>
 </main>
 
 <footer class="wrap foot">
   <p id="scoring"></p>
-  <p>מתעדכן כל בוקר ב-08:00 ושוב ב-11:00 (שעון ישראל). הנתונים נאספים מ-Yahoo Fantasy.</p>
+  <p>Updated every morning at 08:00 and again at 11:00 (Israel time). Data from Yahoo Fantasy.</p>
 </footer>
 
 <div id="tip" class="tip" role="tooltip" hidden></div>

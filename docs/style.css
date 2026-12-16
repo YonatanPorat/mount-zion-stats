@@ -59,7 +59,7 @@ body { margin: 0; background: var(--page); color: var(--ink); line-height: 1.5; 
 .ball::after { clip-path: inset(48% 0 48% 0); }
 h1 { margin: 0; font-size: 26px; letter-spacing: 0.5px; font-weight: 800; }
 .sub { margin: 0; color: var(--ink-2); font-size: 14px; }
-.updated { color: var(--ink-2); font-size: 13px; text-align: left; }
+.updated { color: var(--ink-2); font-size: 13px; text-align: right; }
 .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; }
 .tabs a { color: var(--ink-2); text-decoration: none; padding: 6px 14px; border-radius: 999px; font-size: 14px; white-space: nowrap; border: 1px solid var(--ring); }
 .tabs a:hover { color: var(--ink); background: var(--surface-2); }
@@ -106,8 +106,7 @@ input[type=search] { min-width: 230px; }
 .bar-name span:last-child { unicode-bidi: plaintext; overflow: hidden; text-overflow: ellipsis; }
 .bar-name .rk { color: var(--ink-2); font-variant-numeric: tabular-nums; width: 1.4em; flex: none; }
 .bar-track { position: relative; height: 22px; display: flex; align-items: center; gap: 8px; }
-.bar-fill { height: 18px; border-radius: 4px 0 0 4px; background: var(--blue); min-width: 2px; transition: width .5s ease; }
-[dir=rtl] .bar-fill { border-radius: 4px 0 0 4px; }
+.bar-fill { height: 18px; border-radius: 0 4px 4px 0; background: var(--blue); min-width: 2px; transition: width .5s ease; }
 .bar-fill.lead { background: var(--orange); }
 .bar-val { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
@@ -127,7 +126,7 @@ input[type=search] { min-width: 230px; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tbl th { text-align: start; color: var(--ink-2); font-weight: 600; font-size: 12px; padding: 8px 8px; border-bottom: 1px solid var(--axis); white-space: nowrap; }
 .tbl td { padding: 7px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
-.tbl td.num, .tbl th.num { text-align: left; font-variant-numeric: tabular-nums; }
+.tbl td.num, .tbl th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .tbl tr.bench td { color: var(--ink-2); }
 .tbl tr.sep td { border-top: 2px solid var(--axis); }
 .tbl td.big { font-weight: 800; }
