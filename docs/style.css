@@ -183,3 +183,47 @@ input[type=search] { min-width: 230px; }
 /* hall of shame: same cards, cooler accent on the leading bar */
 .shame .bar-fill.lead { background: var(--red); }
 .shame .rec { background: linear-gradient(160deg, rgba(235,98,99,0.08), var(--surface) 55%); }
+
+/* manager photos */
+.av { border-radius: 50%; object-fit: cover; flex: none; background: var(--surface-2); box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--ring); }
+.av.sm { width: 24px; height: 24px; }
+.tile.has-ph { padding-right: 96px; }
+.av.tile-ph { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); width: 72px; height: 72px; }
+.tile.hot .av.tile-ph { width: 84px; height: 84px; box-shadow: 0 0 0 3px var(--orange); }
+.rec-top { display: flex; justify-content: space-between; align-items: center; }
+.av.rec-ph { width: 40px; height: 40px; }
+.roster-head h3 { display: flex; align-items: center; gap: 8px; }
+.league { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.mgr { position: relative; background: var(--surface); border: 1px solid var(--ring); border-radius: var(--radius); padding: 16px 12px 14px; text-align: center; }
+.mgr.first { background: linear-gradient(160deg, rgba(231,102,36,0.18), var(--surface) 60%); border-color: rgba(231,102,36,0.5); }
+.mgr-rank { position: absolute; left: 12px; top: 10px; font-weight: 800; color: var(--ink-2); }
+.av.mgr-ph { width: 92px; height: 92px; display: block; margin: 0 auto 8px; }
+.mgr.first .av.mgr-ph { box-shadow: 0 0 0 3px var(--orange); }
+.mgr-name { font-weight: 800; font-size: 16px; }
+.mgr-team { color: var(--ink-2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mgr-pts { font-size: 24px; font-weight: 800; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.mgr-sub { color: var(--ink-2); font-size: 12px; }
+@media (max-width: 600px) { .league { grid-template-columns: repeat(2, minmax(0, 1fr)); } .av.mgr-ph { width: 72px; height: 72px; } .tile.has-ph { padding-right: 70px; } .av.tile-ph { width: 52px; height: 52px; } .tile.hot .av.tile-ph { width: 60px; height: 60px; } }
+
+/* morning intro overlay */
+.intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(8,10,16,0.78); backdrop-filter: blur(6px); animation: fadeIn .35s ease both; cursor: pointer; overflow: hidden; }
+.intro.out { animation: fadeOut .55s ease both; }
+.intro-card { text-align: center; color: #fff; animation: popIn .9s cubic-bezier(.2,1.6,.4,1) both; }
+.intro-k { font-size: 15px; letter-spacing: .5px; color: #f2b33d; font-weight: 700; margin-bottom: 78px; }
+.intro-pic { position: relative; width: 220px; height: 220px; margin: 0 auto; animation: wiggle 1.2s ease-in-out .9s 2; }
+.av.intro-ph { width: 220px; height: 220px; display: block; box-shadow: 0 0 0 6px #f2b33d, 0 0 60px 10px rgba(242,179,61,0.55); }
+.crown { position: absolute; left: 50%; top: -70px; font-size: 92px; line-height: 1; transform: translateX(-50%); animation: crownDrop 1s cubic-bezier(.3,1.5,.5,1) .55s both; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); z-index: 2; }
+.intro-name { font-size: 40px; font-weight: 900; margin-top: 22px; line-height: 1.1; }
+.intro-team { font-size: 18px; opacity: .85; }
+.intro-pts { font-size: 54px; font-weight: 900; color: #f2b33d; margin-top: 6px; animation: pulse 1s ease-in-out 1.2s 2; }
+.intro-sub { font-size: 14px; opacity: .75; }
+.confetti i { position: absolute; top: -20px; width: 9px; height: 14px; border-radius: 2px; animation-name: fall; animation-timing-function: linear; animation-fill-mode: both; }
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes fadeOut { to { opacity: 0; transform: scale(1.04) } }
+@keyframes popIn { 0% { transform: scale(.2) translateY(80px); opacity: 0 } 100% { transform: none; opacity: 1 } }
+@keyframes crownDrop { 0% { transform: translate(-50%, -260px) rotate(-30deg); opacity: 0 } 70% { opacity: 1 } 100% { transform: translate(-50%, 0) rotate(-8deg); opacity: 1 } }
+@keyframes wiggle { 0%,100% { transform: rotate(0) } 25% { transform: rotate(-6deg) } 75% { transform: rotate(6deg) } }
+@keyframes pulse { 50% { transform: scale(1.12) } }
+@keyframes fall { 0% { transform: translateY(0) rotate(0) } 100% { transform: translateY(110vh) rotate(720deg) } }
+@media (max-width: 600px) { .intro-pic, .av.intro-ph { width: 160px; height: 160px; } .crown { font-size: 70px; top: -54px; } .intro-name { font-size: 30px; } .intro-pts { font-size: 42px; } }
+@media (prefers-reduced-motion: reduce) { .intro, .intro-card, .intro-pic, .crown, .intro-pts, .confetti i { animation: none !important; } .confetti { display: none; } }

@@ -1,0 +1,11 @@
+{
+ "1":  {"manager": "Eli",        "photo": "img/managers/1.jpg"},
+ "2":  {"manager": "Alon Dafni", "photo": "img/managers/2.jpg"},
+ "4":  {"manager": "Tal Titman", "photo": "img/managers/4.jpg"},
+ "5":  {"manager": "Eyal",       "photo": "img/managers/5.jpg"},
+ "6":  {"manager": "Amir",       "photo": "img/managers/6.jpg"},
+ "7":  {"manager": "Yoni Porat", "photo": "img/managers/7.jpg"},
+ "9":  {"manager": "Gil",        "photo": "img/managers/9.jpg"},
+ "10": {"manager": "Daniel",     "photo": "img/managers/10.jpg"},
+ "12": {"manager": "Ben Mula",   "photo": "img/managers/12.jpg"}
+}

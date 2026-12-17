@@ -6,7 +6,7 @@
 <title>Mount Zion · Fantasy League Stats</title>
 <meta name="description" content="Daily and weekly stats for the Mount Zion fantasy basketball league">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏀</text></svg>">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <div class="bg-court" aria-hidden="true"></div>
@@ -23,6 +23,7 @@
   </div>
   <nav class="wrap tabs" aria-label="Sections">
     <a href="#night">Last night</a>
+    <a href="#league">Managers</a>
     <a href="#week">This week</a>
     <a href="#records">Hall of fame</a>
     <a href="#shame">Hall of shame</a>
@@ -60,6 +61,11 @@
       <div class="roster-head"><h3 id="roster-title"></h3><button class="x" id="roster-close" aria-label="Close">×</button></div>
       <div class="table-wrap"><table class="tbl" id="roster-table"></table></div>
     </div>
+  </section>
+
+  <section id="league" class="section">
+    <div class="sec-head"><h2>The managers</h2><span class="hint">Ranked by points in the nights on this site</span></div>
+    <div class="league" id="league-grid"></div>
   </section>
 
   <section id="week" class="section">
@@ -158,6 +164,6 @@
 </footer>
 
 <div id="tip" class="tip" role="tooltip" hidden></div>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

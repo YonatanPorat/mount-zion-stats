@@ -33,6 +33,12 @@ const dShort = (s) => { const d = parseD(s); return `${d.getUTCMonth() + 1}/${d.
 const dLong = (s) => { const d = parseD(s); return `${NBA_DAYS[d.getUTCDay()]} ${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
 const isStarter = (p) => p.slot && p.slot !== "BN" && p.slot !== "IL" && p.slot !== "IR";
 const teamColor = (id) => { const ids = Object.keys(STATE.teams).map(Number).sort((a, b) => a - b); return `var(--c${(ids.indexOf(id) % 9) + 1})`; };
+function avatar(id, cls) {
+  const m = (STATE.managers || {})[id];
+  if (!m || !m.photo) return null;
+  return el("img", { class: "av" + (cls ? " " + cls : ""), src: m.photo, alt: m.manager || "", title: m.manager || "", loading: "lazy" });
+}
+const managerName = (id) => ((STATE.managers || {})[id] || {}).manager || "";
 const teamName = (id) => (STATE.teams[id] ? STATE.teams[id].name : `Team ${id}`);
 
 /* ---------- tooltip ---------- */
@@ -67,6 +73,7 @@ async function load() {
   const idx = await (await fetch("data/index.json" + bust)).json();
   const days = await Promise.all(idx.days.map((d) => fetch(`data/days/${d}.json${bust}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
   ingest(idx, days);
+  try { STATE.managers = await (await fetch("data/managers.json" + bust)).json(); } catch (e) { STATE.managers = {}; }
 }
 function ingest(idx, days) {
   STATE.index = idx;
@@ -113,7 +120,7 @@ function barList(container, items, opts = {}) {
   const max = Math.max(...items.map((i) => i.v), 1);
   items.forEach((it, i) => {
     const row = el("div", { class: "bar-row" + (opts.onClick ? " click" : "") + (opts.selected === it.id ? " sel" : ""), tabindex: opts.onClick ? 0 : null, role: opts.onClick ? "button" : null });
-    const name = el("div", { class: "bar-name" }, el("span", { class: "rk", text: i + 1 }), el("span", { text: it.label }));
+    const name = el("div", { class: "bar-name" }, el("span", { class: "rk", text: i + 1 }), opts.noAvatar ? null : avatar(it.id, "sm"), el("span", { text: it.label }));
     const fill = el("div", { class: "bar-fill" + (i === 0 && it.v > 0 ? " lead" : ""), style: `width:${Math.max(0.5, (it.v / max) * 82)}%` });
     row.append(name, el("div", { class: "bar-track" }, fill, el("span", { class: "bar-val", text: (opts.valFmt || fmt)(it.v) })));
     if (opts.tip) {
@@ -127,8 +134,9 @@ function barList(container, items, opts = {}) {
     container.append(row);
   });
 }
-function tile(k, v, w, s, hot) {
-  return el("div", { class: "tile" + (hot ? " hot" : "") }, el("div", { class: "k", text: k }), el("div", { class: "v", text: v }), w ? el("div", { class: "w", text: w }) : null, s ? el("div", { class: "s", text: s }) : null);
+function tile(k, v, w, s, hot, teamId) {
+  const ph = teamId != null ? avatar(teamId, "tile-ph") : null;
+  return el("div", { class: "tile" + (hot ? " hot" : "") + (ph ? " has-ph" : "") }, ph, el("div", { class: "k", text: k }), el("div", { class: "v", text: v }), w ? el("div", { class: "w", text: w }) : null, s ? el("div", { class: "s", text: s }) : null);
 }
 function statLine(st) {
   if (!st) return "";
@@ -156,10 +164,10 @@ function renderNight() {
   const benchBest = [...d.teams].sort((a, b) => b.bench - a.bench)[0];
   const leader = ranked[0], best = perfs[0];
   const tiles = $("night-tiles"); tiles.replaceChildren(
-    tile("Top team of the night", fmt(leader.total), leader.name, ranked[1] ? `${fmt(leader.total - ranked[1].total)} ahead of 2nd place` : "", true),
-    best ? tile("Player of the night", fmt(best.fpts), best.name, `${teamName(best.team)} · ${statLine(best.stats)}`) : tile("Player of the night", "—"),
+    tile("Top team of the night", fmt(leader.total), leader.name, ranked[1] ? `${fmt(leader.total - ranked[1].total)} ahead of 2nd place` : "", true, leader.id),
+    best ? tile("Player of the night", fmt(best.fpts), best.name, `${teamName(best.team)} · ${statLine(best.stats)}`, false, best.team) : tile("Player of the night", "—"),
     tile("Team average", fmt(ranked.reduce((s, t) => s + t.total, 0) / ranked.length), `${starterPerfs.length} starters played`, ""),
-    benchBest && benchBest.bench > 0 ? tile("Left on the bench", fmt(benchBest.bench), benchBest.name, "points scored by benched players") : tile("Left on the bench", "0", "Nobody", "")
+    benchBest && benchBest.bench > 0 ? tile("Left on the bench", fmt(benchBest.bench), benchBest.name, "points scored by benched players", false, benchBest.id) : tile("Left on the bench", "0", "Nobody", "")
   );
   barList($("night-bars"), ranked.map((t) => ({ id: t.id, label: t.name, v: t.total, t })), {
     onClick: (it) => openRoster(d, it.t),
@@ -174,7 +182,7 @@ function renderNight() {
 }
 function openRoster(day, t) {
   $("roster-card").hidden = false;
-  $("roster-title").textContent = `${t.name} · ${fmt(t.total)} pts`;
+  $("roster-title").replaceChildren(avatar(t.id, "sm") || "", ` ${t.name} · ${fmt(t.total)} pts`);
   const tb = $("roster-table"); tb.replaceChildren();
   tb.append(el("thead", {}, el("tr", {}, ["Slot", "Player", "NBA", "Fan Pts", "PTS", "REB", "AST", "STL", "BLK", "TO", "FG", "FT"].map((h, i) => el("th", { class: i >= 3 ? "num" : null, text: h })))));
   const body = el("tbody");
@@ -197,6 +205,55 @@ function openRoster(day, t) {
   $("roster-card").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
+/* ---------- morning intro: last night's winner gets the crown ---------- */
+function showIntro() {
+  const d = STATE.days[STATE.days.length - 1]; if (!d) return;
+  const top = [...d.teams].sort((a, b) => b.total - a.total);
+  if (!top[0] || top[0].total <= 0) return;
+  const key = "mzs-intro-" + d.date;
+  try { if (localStorage.getItem(key) && !location.hash.includes("intro")) return; localStorage.setItem(key, "1"); } catch (e) { /* no storage: show it */ }
+  const w = top[0]; const ph = avatar(w.id, "intro-ph");
+  const confetti = el("div", { class: "confetti", "aria-hidden": "true" });
+  const cols = ["#e76624", "#338ced", "#f2b33d", "#00a888", "#e24d8b", "#9887ef"];
+  for (let i = 0; i < 46; i++) confetti.append(el("i", { style: `left:${Math.random() * 100}%;background:${cols[i % cols.length]};animation-delay:${(Math.random() * 0.9).toFixed(2)}s;animation-duration:${(1.8 + Math.random() * 1.4).toFixed(2)}s;transform:rotate(${Math.random() * 360}deg)` }));
+  const ov = el("div", { class: "intro", role: "dialog", "aria-label": "Winner of the night" }, confetti,
+    el("div", { class: "intro-card" },
+      el("div", { class: "intro-k", text: `King of ${dLong(d.date)}` }),
+      el("div", { class: "intro-pic" }, el("div", { class: "crown", text: "👑", "aria-hidden": "true" }), ph || el("div", { class: "av intro-ph" })),
+      el("div", { class: "intro-name", text: managerName(w.id) || w.name }),
+      el("div", { class: "intro-team", text: w.name }),
+      el("div", { class: "intro-pts", text: `${fmt(w.total)} pts` }),
+      top[1] ? el("div", { class: "intro-sub", text: `${fmt(w.total - top[1].total)} ahead of ${top[1].name}` }) : null));
+  const close = () => { ov.classList.add("out"); setTimeout(() => ov.remove(), 600); };
+  ov.addEventListener("click", close); addEventListener("keydown", close, { once: true });
+  document.body.append(ov);
+  setTimeout(close, 4800);
+}
+
+/* ---------- LEAGUE (managers) ---------- */
+function renderLeague() {
+  const box = $("league-grid"); box.replaceChildren();
+  const rows = Object.keys(STATE.teams).map(Number).map((id) => {
+    let tot = 0, wins = 0, best = 0;
+    for (const d of STATE.days) {
+      const t = d.teams.find((x) => x.id === id); if (!t) continue;
+      tot += t.total; best = Math.max(best, t.total);
+      const top = d.teams.reduce((a, b) => (b.total > a.total ? b : a));
+      if (top.id === id && top.total > 0) wins++;
+    }
+    return { id, tot, wins, best };
+  }).sort((a, b) => b.tot - a.tot);
+  rows.forEach((r, i) => {
+    box.append(el("div", { class: "mgr" + (i === 0 ? " first" : "") },
+      el("div", { class: "mgr-rank", text: i === 0 ? "👑" : String(i + 1) }),
+      avatar(r.id, "mgr-ph") || el("div", { class: "av mgr-ph" }),
+      el("div", { class: "mgr-name", text: managerName(r.id) || teamName(r.id) }),
+      el("div", { class: "mgr-team", text: teamName(r.id) }),
+      el("div", { class: "mgr-pts", text: fmt(r.tot) }),
+      el("div", { class: "mgr-sub", text: `${r.wins} nightly wins · best night ${fmt(r.best)}` })));
+  });
+}
+
 /* ---------- WEEK ---------- */
 function renderWeek() {
   const ws = weeks(); const w = ws.find((x) => x.key === STATE.curWeek) || ws[ws.length - 1];
@@ -215,9 +272,9 @@ function renderWeek() {
   const mostWins = Object.entries(dayWins).sort((a, b) => b[1] - a[1])[0];
   const lead = tot[0];
   $("week-tiles").replaceChildren(
-    tile("Week leader", fmt(lead.v), teamName(lead.id), tot[1] ? `${fmt(lead.v - tot[1].v)} ahead of 2nd` : "", true),
+    tile("Week leader", fmt(lead.v), teamName(lead.id), tot[1] ? `${fmt(lead.v - tot[1].v)} ahead of 2nd` : "", true, lead.id),
     bestPlayer ? tile("Best game of the week", fmt(bestPlayer.fpts), bestPlayer.name, `${teamName(bestPlayer.team)} · ${dLong(bestPlayer.date)}`) : tile("Best game of the week", "—"),
-    tile("Best team night", fmt(bestNight.v), teamName(bestNight.id), dLong(bestNight.date)),
+    tile("Best team night", fmt(bestNight.v), teamName(bestNight.id), dLong(bestNight.date), false, bestNight.id),
     mostWins ? tile("Most nightly wins", mostWins[1], teamName(+mostWins[0]), `out of ${w.days.length} nights`) : tile("Nightly wins", "—")
   );
   barList($("week-bars"), tot.map((t) => ({ id: t.id, label: teamName(t.id), v: t.v })), {
@@ -278,38 +335,38 @@ function renderRecords() {
   const playedNights = nights.filter((n) => gameDays.has(n.date));
   const recs = [], shame = [];
   const bestP = [...perfs].sort((a, b) => b.fpts - a.fpts)[0];
-  if (bestP) recs.push(["🔥", "Best single-player game", fmt(bestP.fpts), bestP.name, `${teamName(bestP.team)} · ${dLong(bestP.date)} · ${statLine(bestP.stats)}`]);
+  if (bestP) recs.push(["🔥", "Best single-player game", fmt(bestP.fpts), bestP.name, `${teamName(bestP.team)} · ${dLong(bestP.date)} · ${statLine(bestP.stats)}`, bestP.team]);
   const bestN = [...nights].sort((a, b) => b.total - a.total)[0];
-  if (bestN) recs.push(["🚀", "Most team points in one night", fmt(bestN.total), bestN.name, dLong(bestN.date)]);
+  if (bestN) recs.push(["🚀", "Most team points in one night", fmt(bestN.total), bestN.name, dLong(bestN.date), bestN.id]);
   const allW = weeks(); const ws = allW.filter((w, i) => w.days.length === 7 || i === allW.length - 1);
   let bestW = null; for (const w of ws) { const t = weekTotals(w)[0]; if (t && (!bestW || t.v > bestW.v)) bestW = { ...t, w }; }
-  if (bestW) recs.push(["📅", "Biggest week", fmt(bestW.v), teamName(bestW.id), `Week ${bestW.w.num} · ${dShort(bestW.w.days[0].date)}–${dShort(bestW.w.days[bestW.w.days.length - 1].date)}`]);
+  if (bestW) recs.push(["📅", "Biggest week", fmt(bestW.v), teamName(bestW.id), `Week ${bestW.w.num} · ${dShort(bestW.w.days[0].date)}–${dShort(bestW.w.days[bestW.w.days.length - 1].date)}`, bestW.id]);
   const benchN = [...nights].sort((a, b) => b.bench - a.bench)[0];
-  if (benchN && benchN.bench > 0) shame.push(["🪑", "Most points left on the bench", fmt(benchN.bench), benchN.name, dLong(benchN.date)]);
+  if (benchN && benchN.bench > 0) shame.push(["🪑", "Most points left on the bench", fmt(benchN.bench), benchN.name, dLong(benchN.date), benchN.id]);
   // biggest margin of victory in a night
   let margin = null;
   for (const d of STATE.days) { const r = [...d.teams].sort((a, b) => b.total - a.total); if (r[1] && r[0].total > 0) { const m = r[0].total - r[1].total; if (!margin || m > margin.m) margin = { m, t: r[0], d: d.date, second: r[1] }; } }
-  if (margin) recs.push(["💥", "Biggest nightly win", "+" + fmt(margin.m), margin.t.name, `${dLong(margin.d)} · over ${margin.second.name}`]);
+  if (margin) recs.push(["💥", "Biggest nightly win", "+" + fmt(margin.m), margin.t.name, `${dLong(margin.d)} · over ${margin.second.name}`, margin.t.id]);
   // daily crown streak
   let streak = null, cur = null;
   for (const d of STATE.days) { const r = [...d.teams].sort((a, b) => b.total - a.total); if (!r[0] || r[0].total <= 0) continue; if (cur && cur.id === r[0].id) cur.n++; else cur = { id: r[0].id, n: 1, from: d.date }; cur.to = d.date; if (!streak || cur.n > streak.n) streak = { ...cur }; }
-  if (streak && streak.n > 1) recs.push(["👑", "Longest nightly-win streak", streak.n, teamName(streak.id), `${dShort(streak.from)}–${dShort(streak.to)}`]);
+  if (streak && streak.n > 1) recs.push(["👑", "Longest nightly-win streak", streak.n, teamName(streak.id), `${dShort(streak.from)}–${dShort(streak.to)}`, streak.id]);
   const worstN = [...playedNights].sort((a, b) => a.total - b.total)[0];
-  if (worstN) shame.push(["🧊", "Coldest night", fmt(worstN.total), worstN.name, dLong(worstN.date)]);
+  if (worstN) shame.push(["🧊", "Coldest night", fmt(worstN.total), worstN.name, dLong(worstN.date), worstN.id]);
   // player with most 40+ games
   const big = {}; for (const p of perfs) if (p.fpts >= 40) big[p.name] = (big[p.name] || 0) + 1;
   const bigTop = Object.entries(big).sort((a, b) => b[1] - a[1])[0];
   if (bigTop) recs.push(["⭐", "Most 40+ games", bigTop[1], bigTop[0], "games with 40+ fantasy points"]);
   const pa = playerAgg().filter((a) => a.gp > 0);
   const mvp = [...pa].sort((a, b) => b.total - a.total)[0];
-  if (mvp) recs.push(["🐐", "Player of the season (total)", fmt(mvp.total), mvp.name, `${teamName(mvp.team)} · ${mvp.gp} games · ${fmt(mvp.avg)} avg`]);
+  if (mvp) recs.push(["🐐", "Player of the season (total)", fmt(mvp.total), mvp.name, `${teamName(mvp.team)} · ${mvp.gp} games · ${fmt(mvp.avg)} avg`, mvp.team]);
   const minGp = Math.min(5, Math.max(1, Math.floor(STATE.days.length / 4)));
   const bestAvg = [...pa].filter((a) => a.gp >= minGp).sort((a, b) => b.avg - a.avg)[0];
-  if (bestAvg) recs.push(["📈", "Highest average", fmt(bestAvg.avg), bestAvg.name, `${teamName(bestAvg.team)} · ${bestAvg.gp} games`]);
+  if (bestAvg) recs.push(["📈", "Highest average", fmt(bestAvg.avg), bestAvg.name, `${teamName(bestAvg.team)} · ${bestAvg.gp} games`, bestAvg.team]);
   const realPts = [...perfs].filter((p) => p.stats).sort((a, b) => b.stats.pts - a.stats.pts)[0];
-  if (realPts) recs.push(["🏀", "Most real points in a game", realPts.stats.pts, realPts.name, `${teamName(realPts.team)} · ${dLong(realPts.date)}`]);
+  if (realPts) recs.push(["🏀", "Most real points in a game", realPts.stats.pts, realPts.name, `${teamName(realPts.team)} · ${dLong(realPts.date)}`, realPts.team]);
   const worstP = [...perfs].filter(isStarter).sort((a, b) => a.fpts - b.fpts)[0];
-  if (worstP) shame.push(["🫣", "Worst game (in the lineup)", fmt(worstP.fpts), worstP.name, `${teamName(worstP.team)} · ${dLong(worstP.date)}`]);
+  if (worstP) shame.push(["🫣", "Worst game (in the lineup)", fmt(worstP.fpts), worstP.name, `${teamName(worstP.team)} · ${dLong(worstP.date)}`, worstP.team]);
 
   // ---- Hall of shame extras ----
   let gap = null, lasts = {}, empties = {}, emptyN = null;
@@ -327,19 +384,19 @@ function renderRecords() {
       if (!emptyN || n > emptyN.n) emptyN = { n, t, d: d.date };
     }
   }
-  if (gap) shame.push(["🐢", "Furthest behind the winner", "-" + fmt(gap.g), gap.t.name, `${dLong(gap.d)} · ${gap.w.name} won`]);
+  if (gap) shame.push(["🐢", "Furthest behind the winner", "-" + fmt(gap.g), gap.t.name, `${dLong(gap.d)} · ${gap.w.name} won`, gap.t.id]);
   const lastTop = Object.entries(lasts).sort((a, b) => b[1] - a[1])[0];
-  if (lastTop && lastTop[1] > 0) shame.push(["🥄", "Most last-place nights", lastTop[1], teamName(+lastTop[0]), `out of ${STATE.days.length} nights`]);
-  if (emptyN && emptyN.n > 0) shame.push(["🕳️", "Most empty lineup spots in a night", emptyN.n, emptyN.t.name, `${dLong(emptyN.d)} · starters who didn't play`]);
+  if (lastTop && lastTop[1] > 0) shame.push(["🥄", "Most last-place nights", lastTop[1], teamName(+lastTop[0]), `out of ${STATE.days.length} nights`, +lastTop[0]]);
+  if (emptyN && emptyN.n > 0) shame.push(["🕳️", "Most empty lineup spots in a night", emptyN.n, emptyN.t.name, `${dLong(emptyN.d)} · starters who didn't play`, emptyN.t.id]);
   const fullWeeks = weeks().filter((w) => w.days.length === 7);
   let worstW = null; for (const w of fullWeeks) { const t = weekTotals(w); const l = t[t.length - 1]; if (l && (!worstW || l.v < worstW.v)) worstW = { ...l, w }; }
-  if (worstW) shame.push(["📉", "Weakest week", fmt(worstW.v), teamName(worstW.id), `Week ${worstW.w.num}`]);
+  if (worstW) shame.push(["📉", "Weakest week", fmt(worstW.v), teamName(worstW.id), `Week ${worstW.w.num}`, worstW.id]);
   const withStats = perfs.filter((p) => p.stats);
   const brick = [...withStats].sort((a, b) => (b.stats.fga - b.stats.fgm) - (a.stats.fga - a.stats.fgm))[0];
-  if (brick) shame.push(["🧱", "Bricklayer (most missed shots)", brick.stats.fga - brick.stats.fgm, brick.name, `${brick.stats.fgm}/${brick.stats.fga} FG · ${teamName(brick.team)} · ${dLong(brick.date)}`]);
+  if (brick) shame.push(["🧱", "Bricklayer (most missed shots)", brick.stats.fga - brick.stats.fgm, brick.name, `${brick.stats.fgm}/${brick.stats.fga} FG · ${teamName(brick.team)} · ${dLong(brick.date)}`, brick.team]);
   const tov = [...withStats].sort((a, b) => b.stats.to - a.stats.to)[0];
-  if (tov && tov.stats.to > 0) shame.push(["🎁", "Most turnovers in a game", tov.stats.to, tov.name, `${teamName(tov.team)} · ${dLong(tov.date)}`]);
-  const card = ([ic, k, v, w, s]) => el("div", { class: "rec" }, el("div", { class: "ic", text: ic }), el("div", { class: "k", text: k }), el("div", { class: "v", text: v }), el("div", { class: "w", text: w }), el("div", { class: "s", text: s }));
+  if (tov && tov.stats.to > 0) shame.push(["🎁", "Most turnovers in a game", tov.stats.to, tov.name, `${teamName(tov.team)} · ${dLong(tov.date)}`, tov.team]);
+  const card = ([ic, k, v, w, s, tid]) => el("div", { class: "rec" }, el("div", { class: "rec-top" }, el("span", { class: "ic", text: ic }), tid != null ? avatar(tid, "rec-ph") : null), el("div", { class: "k", text: k }), el("div", { class: "v", text: v }), el("div", { class: "w", text: w }), el("div", { class: "s", text: s }));
   $("records-grid").replaceChildren(...recs.map(card));
   $("shame-grid").replaceChildren(...shame.map(card));
   barList($("last-bars"), Object.entries(lasts).map(([id, v]) => ({ id: +id, label: teamName(+id), v })).sort((a, b) => b.v - a.v), { valFmt: (v) => `${v} 🥄` });
@@ -480,5 +537,6 @@ function bind() {
   STATE.curDay = STATE.days[STATE.days.length - 1].date;
   STATE.curWeek = weekKey(STATE.curDay);
   fillSelects(); bind();
-  renderNight(); renderWeek(); renderRecords(); renderTrends(); renderPlayers();
+  showIntro();
+  renderNight(); renderLeague(); renderWeek(); renderRecords(); renderTrends(); renderPlayers();
 })();
