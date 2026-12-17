@@ -64,7 +64,12 @@ function moveTip(evt) {
   if (y + h > innerHeight - 8) y = evt.clientY - h - pad;
   tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
 }
-const hideTip = () => { tip.hidden = true; };
+let tipTimer = null;
+const hideTip = () => { tip.hidden = true; clearTimeout(tipTimer); };
+// Touch screens have no "pointer leave": close the tooltip on scroll, on any tap, and after a few seconds.
+addEventListener("scroll", hideTip, { passive: true });
+addEventListener("touchstart", hideTip, { passive: true, capture: true });
+addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse" && !tip.hidden) { clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, 2500); } });
 
 /* ---------- data ---------- */
 async function load() {
