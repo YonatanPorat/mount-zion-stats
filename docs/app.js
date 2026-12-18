@@ -246,6 +246,9 @@ function renderLeague() {
       const top = d.teams.reduce((a, b) => (b.total > a.total ? b : a));
       if (top.id === id && top.total > 0) wins++;
     }
+    // Prefer Yahoo's official season total (includes late stat corrections) when the collector provides it.
+    const off = (STATE.index.standings || []).find((x) => x.id === id);
+    if (off && off.points != null) tot = off.points;
     return { id, tot, wins, best };
   }).sort((a, b) => b.tot - a.tot);
   rows.forEach((r, i) => {
