@@ -91,7 +91,10 @@ def parse_row(r):
     nba, pos = r["teampos"].split(" - ", 1) if " - " in r["teampos"] else ("", "")
     fpts = num(pick(c, "Fan Pts", "FanPts", "Pts*"))
     mins = pick(c, "MIN*", "MIN", "Min")
-    played = bool(mins) and mins not in ("-", "0", "0:00", "DNP")
+    # Played = minutes shown, or any stat / fantasy points recorded (a few seconds can show as 0:00).
+    statcells = [pick(c, k) for k in ("PTS", "REB", "AST", "ST", "BLK", "TO", "FGA", "FTA", "FGM", "FTM")]
+    played = (bool(mins) and mins not in ("-", "0", "0:00", "DNP")) \
+        or bool(fpts) or any((num(v) or 0) != 0 for v in statcells)
     stats = None
     if played:
         fgm, fga = (num(pick(c, "FGM")), num(pick(c, "FGA"))) if pick(c, "FGM") is not None else split_pair(pick(c, "FGM/A"))
@@ -241,13 +244,85 @@ def main():
         else:
             day = json.loads(path.read_text())
             ids = [t["id"] for t in day["teams"] if not all(p["final"] for p in t["players"])]
+            fixed = refetch_mismatches(date, a.no_push)
             if not ids:
-                print("all games were final at 08:00, no Yahoo loads needed"); return
+                print("all games were final at 08:00, no Yahoo loads needed" + (" for the night" if fixed else "")); return
     print(f"{date}: loading teams {ids}", flush=True)
     teams = fetch(date, ids)
     day = write_day(date, teams, replace_ids=set(ids))
+    if a.run == "morning":
+        reconcile(date, {t["id"] for t in day["teams"] if all(p["final"] for p in t["players"])})
     if not a.no_push:
         push(f"data {date} ({a.run or 'manual'}{'' if day['final'] else ', partial'})")
+
+
+# ---------- reconciliation with Yahoo's official season totals ----------
+# morning.py (08:00) loads the standings page anyway and saves every team's season total in
+# morning_totals.json under the US night date. No extra Yahoo loads are needed to compare.
+MORNING_TOTALS = YF_HOME / "morning_totals.json"
+
+
+def our_totals():
+    tot = {}
+    for f in (DATA / "days").glob("*.json"):
+        for t in json.loads(f.read_text())["teams"]:
+            tot[t["id"]] = round(tot.get(t["id"], 0) + (t["total"] or 0), 1)
+    return tot
+
+
+def reconcile(date, final_ids):
+    """Save Yahoo's season totals in index.json "standings" and flag teams that differ.
+    Only teams whose games were all final at 08:00 are checked (otherwise Yahoo's 08:00
+    total holds a partial night and a difference is expected)."""
+    try:
+        yahoo = json.loads(MORNING_TOTALS.read_text()).get(date)
+    except (OSError, ValueError):
+        yahoo = None
+    if not yahoo:
+        print(f"reconcile: no Yahoo season totals for {date} in morning_totals.json"); return
+    ours = our_totals()
+    rows = []
+    for tid, v in sorted(yahoo.items(), key=lambda kv: int(kv[0])):
+        tid = int(tid); off = round(v["total"] - ours.get(tid, 0), 1)
+        rows.append({"id": tid, "points": v["total"], "asof": date,
+                     "diff": off if tid in final_ids else None})
+    idx_path = DATA / "index.json"; idx = json.loads(idx_path.read_text())
+    idx["standings"] = rows
+    idx_path.write_text(json.dumps(idx, ensure_ascii=False, indent=1))
+    bad = [(r["id"], r["diff"]) for r in rows if r["diff"]]
+    print("reconcile:", "all checked teams match Yahoo" if not bad else f"differences vs Yahoo (team, Yahoo minus ours): {bad}", flush=True)
+
+
+def refetch_mismatches(date, no_push):
+    """11:00 run: for a team that differed from Yahoo at 08:00, reload its last 3 nights
+    before `date` (max 3 pages per team) to pick up Yahoo stat corrections."""
+    idx = json.loads((DATA / "index.json").read_text())
+    bad = [r for r in idx.get("standings", []) if r.get("asof") == date and r.get("diff")]
+    if not bad:
+        return False
+    d0 = dt.date.fromisoformat(date)
+    for r in bad:
+        tid = r["id"]
+        for k in (1, 2, 3):
+            night = (d0 - dt.timedelta(days=k)).isoformat()
+            if not (DATA / "days" / f"{night}.json").exists():
+                continue
+            old = next((t["total"] for t in json.loads((DATA / "days" / f"{night}.json").read_text())["teams"] if t["id"] == tid), None)
+            time.sleep(random.uniform(5, 15))
+            new = fetch(night, [tid])
+            write_day(night, new, replace_ids={tid})
+            print(f"reconcile: team {tid} {night}: {old} -> {new[0]['total']}", flush=True)
+            if new[0]["total"] != old:
+                break  # found the corrected night
+        off = round(r["points"] - our_totals().get(tid, 0), 1)
+        print(f"reconcile: team {tid} now {'matches Yahoo' if not off else f'still differs by {off}'}", flush=True)
+        r["diff"] = off
+    idx = json.loads((DATA / "index.json").read_text())
+    idx["standings"] = [next((b for b in bad if b["id"] == s["id"]), s) for s in idx.get("standings", [])]
+    (DATA / "index.json").write_text(json.dumps(idx, ensure_ascii=False, indent=1))
+    if not no_push:
+        push(f"reconcile stat corrections before {date}")
+    return True
 
 
 if __name__ == "__main__":
